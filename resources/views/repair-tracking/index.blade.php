@@ -79,7 +79,7 @@
     <div class="card-body p-0">
         @if($trackings->count() > 0)
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-0 table-stack">
                     <thead class="table-light">
                         <tr>
                             <th>#</th>
@@ -96,8 +96,8 @@
                     <tbody>
                         @foreach($trackings as $tracking)
                         <tr>
-                            <td><strong>#{{ $tracking->id }}</strong></td>
-                            <td>
+                            <td data-label="#"><strong>#{{ $tracking->id }}</strong></td>
+                            <td class="stack-title">
                                 <div>
                                     <strong>{{ $tracking->equipment->equipment_type }}</strong>
                                     @if($tracking->equipment->brand || $tracking->equipment->model)
@@ -106,11 +106,11 @@
                                     <br><small class="text-muted">Інв. №: {{ $tracking->equipment->inventory_number }}</small>
                                 </div>
                             </td>
-                            <td>
+                            <td data-label="Філія/Кімната">
                                 <span class="badge bg-light text-dark">{{ $tracking->equipment->branch->name }}</span>
                                 <br>кімн. {{ $tracking->equipment->room_number }}
                             </td>
-                            <td>
+                            <td data-label="Майстер">
                                 @if($tracking->repairMaster)
                                     {{ $tracking->repairMaster->name }}
                                     @if($tracking->repairMaster->phone)
@@ -120,17 +120,17 @@
                                     <span class="text-muted">Не вказано</span>
                                 @endif
                             </td>
-                            <td>{{ $tracking->sent_date->format('d.m.Y') }}</td>
-                            <td>{{ $tracking->invoice_number ?? '-' }}</td>
-                            <td>{!! $tracking->status_badge !!}</td>
-                            <td>
+                            <td data-label="Дата відправки">{{ $tracking->sent_date->format('d.m.Y') }}</td>
+                            <td data-label="Номер накладної">{{ $tracking->invoice_number ?? '-' }}</td>
+                            <td data-label="Статус">{!! $tracking->status_badge !!}</td>
+                            <td data-label="Вартість">
                                 @if($tracking->cost)
                                     {{ number_format($tracking->cost, 2) }} грн
                                 @else
                                     -
                                 @endif
                             </td>
-                            <td>
+                            <td class="stack-actions">
                                 <div class="btn-group" role="group">
                                     <a href="{{ route('repair-tracking.show', $tracking) }}" 
                                        class="btn btn-sm btn-outline-primary" title="Перегляд">
@@ -183,17 +183,6 @@
 </div>
 @endif
 
-@push('styles')
-<style>
-.pagination {
-    margin: 0;
-}
-.page-item.active .page-link {
-    background-color: #007bff;
-    border-color: #007bff;
-}
-</style>
-@endpush
 @endsection
 
 

@@ -110,6 +110,9 @@ php artisan telegram:delete-webhook
 
 # Тестирование бота
 php artisan telegram:test-bot
+
+# Меню команд "/" в Telegram: общее для всех, расширенное для директоров и админов CRM (--reset — удалить)
+php artisan telegram:set-commands
 ```
 
 ## 9. Структура проекта

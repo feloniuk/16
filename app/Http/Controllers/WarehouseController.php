@@ -4,11 +4,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ArchiveWarehouseNameRequest;
+use App\Http\Requests\IssueWarehouseBatchRequest;
+use App\Http\Requests\IssueWarehouseByNameRequest;
+use App\Http\Requests\IssueWarehouseItemRequest;
+use App\Http\Requests\ReceiptWarehouseByNameRequest;
+use App\Http\Requests\ReceiptWarehouseItemRequest;
+use App\Http\Requests\StoreWarehouseItemRequest;
+use App\Http\Requests\ToggleWarehousePriorityRequest;
+use App\Http\Requests\UpdateWarehouseItemRequest;
+use App\Http\Requests\WarehouseRoomEquipmentRequest;
 use App\Models\Branch;
 use App\Models\RoomInventory;
 use App\Models\WarehouseMovement;
 use App\Services\WarehouseIssueService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +29,8 @@ class WarehouseController extends Controller
     // ID філії "Склад"
     const WAREHOUSE_BRANCH_ID = 6;
 
+    private const ARCHIVED_MESSAGE = 'Найменування в архіві, спочатку відновіть його';
+
     public function index(Request $request)
     {
         // Категорії товарів складу
@@ -25,6 +38,7 @@ class WarehouseController extends Controller
 
         // По умолчанию фільтруємо по першій категорії (Господарчі Товари)
         $activeCategory = $request->get('category', $categories[0] ?? null);
+        $showArchived = $request->boolean('archived');
 
         // Згрупований вигляд по найменуванню (за замовчуванням)
         $query = RoomInventory::select(
@@ -39,6 +53,7 @@ class WarehouseController extends Controller
             DB::raw('MAX(is_priority) as is_priority')
         )
             ->where('branch_id', self::WAREHOUSE_BRANCH_ID)
+            ->when($showArchived, fn ($q) => $q->archived(), fn ($q) => $q->notArchived())
             ->groupBy('equipment_type');
 
         // Фільтруємо по категорії, але не якщо вибрано "Всі"
@@ -68,6 +83,7 @@ class WarehouseController extends Controller
         // Кількість найменувань з низьким залишком
         $lowStockQuery = RoomInventory::select('equipment_type')
             ->where('branch_id', self::WAREHOUSE_BRANCH_ID)
+            ->notArchived()
             ->groupBy('equipment_type');
 
         if ($activeCategory && $activeCategory !== 'all') {
@@ -81,21 +97,54 @@ class WarehouseController extends Controller
 
         $branches = Branch::where('is_active', true)->where('id', '!=', self::WAREHOUSE_BRANCH_ID)->orderBy('name')->get();
 
-        return view('warehouse.index', compact('items', 'categories', 'lowStockCount', 'activeCategory', 'branches'));
+        $archivedCount = RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)
+            ->archived()
+            ->distinct()
+            ->count('equipment_type');
+
+        return view('warehouse.index', compact('items', 'categories', 'lowStockCount', 'activeCategory', 'branches', 'showArchived', 'archivedCount'));
     }
 
-    public function togglePriority(Request $request)
+    public function togglePriority(ToggleWarehousePriorityRequest $request): JsonResponse
     {
-        $request->validate([
-            'equipment_type' => 'required|string',
-            'is_priority' => 'required|boolean',
-        ]);
-
         RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)
             ->where('equipment_type', $request->equipment_type)
             ->update(['is_priority' => $request->boolean('is_priority')]);
 
         return response()->json(['success' => true]);
+    }
+
+    public function archiveByName(ArchiveWarehouseNameRequest $request): RedirectResponse
+    {
+        $equipmentType = $request->validated('equipment_type');
+
+        $affected = RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)
+            ->where('equipment_type', $equipmentType)
+            ->notArchived()
+            ->update(['archived_at' => now()]);
+
+        if ($affected === 0) {
+            return $this->backToWarehouse()->with('error', "Найменування \"{$equipmentType}\" не знайдено серед активних");
+        }
+
+        return redirect()->route('warehouse.index')
+            ->with('success', "Найменування \"{$equipmentType}\" перенесено в архів");
+    }
+
+    public function restoreByName(ArchiveWarehouseNameRequest $request): RedirectResponse
+    {
+        $equipmentType = $request->validated('equipment_type');
+
+        $affected = RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)
+            ->where('equipment_type', $equipmentType)
+            ->archived()
+            ->update(['archived_at' => null]);
+
+        if ($affected === 0) {
+            return $this->backToWarehouse()->with('error', "Найменування \"{$equipmentType}\" не знайдено в архіві");
+        }
+
+        return $this->backToWarehouse()->with('success', "Найменування \"{$equipmentType}\" відновлено з архіву");
     }
 
     public function show(RoomInventory $item)
@@ -121,22 +170,8 @@ class WarehouseController extends Controller
         return view('warehouse.create', compact('categories'));
     }
 
-    public function store(Request $request)
+    public function store(StoreWarehouseItemRequest $request): RedirectResponse
     {
-        $categories = config('warehouse-categories');
-
-        $request->validate([
-            'equipment_type' => 'required|string|max:255',
-            'full_name' => 'nullable|string',
-            'inventory_number' => 'required|string|max:255|unique:room_inventory,inventory_number',
-            'notes' => 'nullable|string',
-            'unit' => 'required|string|max:20',
-            'quantity' => 'required|integer|min:0',
-            'min_quantity' => 'required|integer|min:0',
-            'price' => 'nullable|numeric|min:0',
-            'category' => 'nullable|in:'.implode(',', $categories),
-        ]);
-
         $item = RoomInventory::create([
             'branch_id' => self::WAREHOUSE_BRANCH_ID,
             'room_number' => $request->category ?? 'Загальний',
@@ -179,25 +214,8 @@ class WarehouseController extends Controller
         return view('warehouse.edit', compact('item', 'categories'));
     }
 
-    public function update(Request $request, RoomInventory $item)
+    public function update(UpdateWarehouseItemRequest $request, RoomInventory $item): RedirectResponse
     {
-        if ($item->branch_id != self::WAREHOUSE_BRANCH_ID) {
-            abort(404, 'Це не складський товар');
-        }
-
-        $categories = config('warehouse-categories');
-
-        $request->validate([
-            'equipment_type' => 'required|string|max:255',
-            'full_name' => 'nullable|string',
-            'inventory_number' => 'required|string|max:255|unique:room_inventory,inventory_number,'.$item->id,
-            'notes' => 'nullable|string',
-            'unit' => 'required|string|max:20',
-            'min_quantity' => 'required|integer|min:0',
-            'price' => 'nullable|numeric|min:0',
-            'category' => 'nullable|in:'.implode(',', $categories),
-        ]);
-
         $item->update([
             'equipment_type' => $request->equipment_type,
             'full_name' => $request->full_name,
@@ -213,17 +231,11 @@ class WarehouseController extends Controller
         return redirect()->route('warehouse.show', $item)->with('success', 'Товар оновлено');
     }
 
-    public function receipt(Request $request, RoomInventory $item)
+    public function receipt(ReceiptWarehouseItemRequest $request, RoomInventory $item): RedirectResponse
     {
-        if ($item->branch_id != self::WAREHOUSE_BRANCH_ID) {
-            abort(404, 'Це не складський товар');
+        if ($item->isArchived()) {
+            return $this->backToWarehouse(route('warehouse.show', $item))->with('error', self::ARCHIVED_MESSAGE);
         }
-
-        $request->validate([
-            'quantity' => 'required|integer|min:1',
-            'note' => 'nullable|string|max:500',
-            'document_number' => 'nullable|string|max:255',
-        ]);
 
         DB::transaction(function () use ($request, $item) {
             $newBalance = $item->quantity + $request->quantity;
@@ -245,17 +257,11 @@ class WarehouseController extends Controller
         return redirect()->route('warehouse.show', $item)->with('success', 'Надходження зафіксовано');
     }
 
-    public function issue(Request $request, RoomInventory $item)
+    public function issue(IssueWarehouseItemRequest $request, RoomInventory $item): RedirectResponse
     {
-        if ($item->branch_id != self::WAREHOUSE_BRANCH_ID) {
-            abort(404, 'Це не складський товар');
+        if ($item->isArchived()) {
+            return $this->backToWarehouse(route('warehouse.show', $item))->with('error', self::ARCHIVED_MESSAGE);
         }
-
-        $request->validate([
-            'quantity' => 'required|integer|min:1',
-            'note' => 'nullable|string|max:500',
-            'issued_to' => 'nullable|string|max:255',
-        ]);
 
         try {
             DB::transaction(function () use ($request, $item) {
@@ -279,28 +285,14 @@ class WarehouseController extends Controller
                 ]);
             });
         } catch (\RuntimeException $e) {
-            return back()->withErrors(['quantity' => $e->getMessage()])->withInput();
+            return $this->backToWarehouse(route('warehouse.show', $item))->withErrors(['quantity' => $e->getMessage()])->withInput();
         }
 
         return redirect()->route('warehouse.show', $item)->with('success', 'Видачу зафіксовано');
     }
 
-    public function issueBatch(Request $request, WarehouseIssueService $issueService)
+    public function issueBatch(IssueWarehouseBatchRequest $request, WarehouseIssueService $issueService)
     {
-        $request->validate([
-            'destination_branch_id' => 'required|exists:branches,id',
-            'destination_room_number' => 'required|string|max:50',
-            'issued_to' => 'nullable|string|max:255',
-            'items' => 'required|array|min:1',
-            'items.*.inventory_id' => 'required|integer|exists:room_inventory,id',
-            'items.*.quantity' => 'required|integer|min:1',
-            'replace_old_item_id' => 'nullable|integer|exists:room_inventory,id',
-            'replace_action' => 'nullable|in:repair,transfer,warehouse',
-            'replace_to_branch_id' => 'required_if:replace_action,transfer|exists:branches,id',
-            'replace_to_room_number' => 'required_if:replace_action,transfer|string|max:50',
-            'replace_note' => 'nullable|string|max:500',
-        ]);
-
         $contextNote = "Видача в кабінет {$request->destination_room_number}".
             ($request->issued_to ? " (Видано: {$request->issued_to})" : '');
 
@@ -323,19 +315,14 @@ class WarehouseController extends Controller
                 Auth::user()
             );
         } catch (\RuntimeException $e) {
-            return back()->withErrors(['items' => $e->getMessage()])->withInput();
+            return $this->backToWarehouse()->withErrors(['items' => $e->getMessage()])->withInput();
         }
 
-        return back()->with('success', 'Видачу зафіксовано');
+        return $this->backToWarehouse()->with('success', 'Видачу зафіксовано');
     }
 
-    public function roomEquipment(Request $request): JsonResponse
+    public function roomEquipment(WarehouseRoomEquipmentRequest $request): JsonResponse
     {
-        $request->validate([
-            'branch_id' => 'required|exists:branches,id',
-            'room_number' => 'required|string|max:50',
-        ]);
-
         $items = RoomInventory::where('branch_id', $request->branch_id)
             ->where('room_number', $request->room_number)
             ->get(['id', 'equipment_type', 'full_name', 'inventory_number']);
@@ -376,17 +363,14 @@ class WarehouseController extends Controller
     /**
      * Видача товару по найменуванню (списує з доступних записів)
      */
-    public function issueByName(Request $request)
+    public function issueByName(IssueWarehouseByNameRequest $request)
     {
-        $request->validate([
-            'equipment_type' => 'required|string|max:255',
-            'quantity' => 'required|integer|min:1',
-            'note' => 'nullable|string|max:500',
-            'issued_to' => 'nullable|string|max:255',
-        ]);
-
         $equipmentType = $request->equipment_type;
         $quantityToIssue = $request->quantity;
+
+        if ($this->isNameArchived($equipmentType)) {
+            return $this->backToWarehouse()->with('error', self::ARCHIVED_MESSAGE);
+        }
 
         try {
             DB::transaction(function () use ($request, $equipmentType, $quantityToIssue) {
@@ -430,25 +414,22 @@ class WarehouseController extends Controller
                 }
             });
         } catch (\RuntimeException $e) {
-            return back()->with('error', $e->getMessage());
+            return $this->backToWarehouse()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', "Видано {$quantityToIssue} од. товару \"{$equipmentType}\"");
+        return $this->backToWarehouse()->with('success', "Видано {$quantityToIssue} од. товару \"{$equipmentType}\"");
     }
 
     /**
      * Надходження товару по найменуванню (додає до першого запису або створює новий)
      */
-    public function receiptByName(Request $request)
+    public function receiptByName(ReceiptWarehouseByNameRequest $request)
     {
-        $request->validate([
-            'equipment_type' => 'required|string|max:255',
-            'quantity' => 'required|integer|min:1',
-            'note' => 'nullable|string|max:500',
-            'document_number' => 'nullable|string|max:255',
-        ]);
-
         $equipmentType = $request->equipment_type;
+
+        if ($this->isNameArchived($equipmentType)) {
+            return $this->backToWarehouse()->with('error', self::ARCHIVED_MESSAGE);
+        }
 
         DB::transaction(function () use ($request, $equipmentType) {
             // Знаходимо перший запис з цим найменуванням
@@ -496,7 +477,7 @@ class WarehouseController extends Controller
             }
         });
 
-        return back()->with('success', "Надходження {$request->quantity} од. товару \"{$equipmentType}\" зафіксовано");
+        return $this->backToWarehouse()->with('success', "Надходження {$request->quantity} од. товару \"{$equipmentType}\" зафіксовано");
     }
 
     /**
@@ -516,7 +497,24 @@ class WarehouseController extends Controller
             ->get();
 
         $totalQuantity = $items->sum('quantity');
+        $isArchived = $items->isNotEmpty() && $items->every(fn (RoomInventory $item) => $item->isArchived());
 
-        return view('warehouse.show-by-name', compact('items', 'equipmentType', 'totalQuantity'));
+        return view('warehouse.show-by-name', compact('items', 'equipmentType', 'totalQuantity', 'isArchived'));
+    }
+
+    /**
+     * Redirect to the page the user came from, or to a warehouse page when there is no referer.
+     */
+    private function backToWarehouse(?string $fallbackUrl = null): RedirectResponse
+    {
+        return redirect()->back(fallback: $fallbackUrl ?? route('warehouse.index'));
+    }
+
+    private function isNameArchived(string $equipmentType): bool
+    {
+        return RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)
+            ->where('equipment_type', $equipmentType)
+            ->archived()
+            ->exists();
     }
 }

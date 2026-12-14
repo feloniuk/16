@@ -39,6 +39,10 @@ class WarehouseIssueService
     {
         $item = RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)->lockForUpdate()->findOrFail($inventoryId);
 
+        if ($item->isArchived()) {
+            throw new \RuntimeException("Найменування в архіві, спочатку відновіть: {$item->equipment_type}");
+        }
+
         if ($item->quantity < $quantity) {
             throw new \RuntimeException("Недостатньо товару на складі: {$item->equipment_type}. Залишок: {$item->quantity} {$item->unit}");
         }

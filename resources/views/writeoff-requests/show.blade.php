@@ -143,7 +143,7 @@
         <div class="stats-card p-4">
             <h5 class="mb-3">Позиції заявки ({{ $writeoffRequest->items->count() }})</h5>
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-0 table-stack">
                     <thead class="table-light">
                         <tr>
                             <th style="width:40px">№</th>
@@ -156,16 +156,16 @@
                     <tbody>
                         @forelse($writeoffRequest->items as $i => $item)
                         <tr>
-                            <td class="text-muted">{{ $i + 1 }}</td>
-                            <td>
+                            <td class="text-muted stack-hide">{{ $i + 1 }}</td>
+                            <td class="stack-title">
                                 {{ $item->item_name }}
                                 @if($item->inventoryItem)
                                 <small class="text-muted d-block">{{ $item->inventoryItem->equipment_type }}</small>
                                 @endif
                             </td>
-                            <td>{{ $item->unit }}</td>
-                            <td class="fw-semibold">{{ $item->quantity }}</td>
-                            <td class="text-muted small">{{ $item->notes }}</td>
+                            <td data-label="Од.">{{ $item->unit }}</td>
+                            <td class="fw-semibold" data-label="Кількість">{{ $item->quantity }}</td>
+                            <td class="text-muted small stack-full" data-label="Примітка">{{ $item->notes }}</td>
                         </tr>
                         @empty
                         <tr>

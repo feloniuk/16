@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreWorkLogRequest;
 use App\Http\Requests\UpdateWorkLogRequest;
 use App\Models\Branch;
+use App\Models\User;
 use App\Models\WorkLog;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class WorkLogController extends Controller
@@ -29,6 +31,14 @@ class WorkLogController extends Controller
             $query->byBranch($request->branch_id);
         }
 
+        if (in_array($request->query('status'), [WorkLog::STATUS_IN_PROGRESS, WorkLog::STATUS_DONE], true)) {
+            $query->where('status', $request->query('status'));
+        }
+
+        if ($request->filled('user_id')) {
+            $query->where('user_id', (int) $request->query('user_id'));
+        }
+
         if ($request->filled('date_from') && $request->filled('date_to')) {
             $query->byDateRange($request->date_from, $request->date_to);
         }
@@ -44,8 +54,9 @@ class WorkLogController extends Controller
         $workLogs->appends($request->query());
 
         $branches = Branch::where('is_active', true)->get();
+        $authors = User::query()->whereHas('workLogs')->orderBy('name')->get(['id', 'name']);
 
-        return view('work-logs.index', compact('workLogs', 'branches'));
+        return view('work-logs.index', compact('workLogs', 'branches', 'authors'));
     }
 
     public function create()
@@ -61,6 +72,9 @@ class WorkLogController extends Controller
         $this->authorizeAdmin();
         $data = $request->validated();
         $data['user_id'] = auth()->id();
+        $data['status'] = $data['status'] ?? WorkLog::STATUS_DONE;
+        $data['completed_at'] = $data['status'] === WorkLog::STATUS_DONE ? now() : null;
+        $data['source'] = 'web';
         WorkLog::create($data);
 
         return redirect()->route('work-logs.index')
@@ -78,12 +92,20 @@ class WorkLogController extends Controller
         return view('work-logs.show', compact('workLog'));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function formatWorkLogData(WorkLog $workLog): array
     {
         return [
             'id' => $workLog->id,
             'work_type' => $workLog->work_type,
             'work_type_label' => $workLog->getWorkTypeLabel(),
+            'status' => $workLog->status,
+            'status_label' => $workLog->getStatusLabel(),
+            'is_in_progress' => $workLog->isInProgress(),
+            'source' => $workLog->source,
+            'completed_at' => $workLog->completed_at?->format('d.m.Y H:i'),
             'description' => $workLog->description,
             'branch_name' => $workLog->branch?->name ?? '-',
             'room_number' => $workLog->room_number ?? '-',
@@ -99,6 +121,7 @@ class WorkLogController extends Controller
             'is_admin' => auth()->user()->role === 'admin',
             'edit_url' => route('work-logs.edit', $workLog),
             'delete_url' => route('work-logs.destroy', $workLog),
+            'complete_url' => route('work-logs.complete', $workLog),
         ];
     }
 
@@ -114,11 +137,34 @@ class WorkLogController extends Controller
     {
         $this->authorizeAdmin();
         $data = $request->validated();
-        $data['user_id'] = auth()->id();
+
+        if (isset($data['status'])) {
+            if ($data['status'] === WorkLog::STATUS_IN_PROGRESS) {
+                $data['completed_at'] = null;
+            } elseif ($workLog->completed_at === null) {
+                $data['completed_at'] = now();
+            }
+        } else {
+            unset($data['status']);
+        }
+
         $workLog->update($data);
 
         return redirect()->route('work-logs.show', $workLog)
             ->with('success', 'Запис про роботу оновлено');
+    }
+
+    public function complete(WorkLog $workLog): RedirectResponse
+    {
+        $this->authorizeAdmin();
+
+        if (! $workLog->isInProgress()) {
+            return back()->with('error', 'Цей запис уже позначено як виконаний');
+        }
+
+        $workLog->markDone();
+
+        return back()->with('success', 'Роботу позначено як виконану');
     }
 
     public function destroy(WorkLog $workLog)

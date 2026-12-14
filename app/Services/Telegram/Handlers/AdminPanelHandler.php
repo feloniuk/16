@@ -40,7 +40,7 @@ class AdminPanelHandler
         $action = $parts[0];
 
         match ($action) {
-            'adminpanel_menu' => $this->sendPanelMenu($chatId, $messageId),
+            'adminpanel_menu' => $this->sendPanelMenu($chatId, $messageId, $userId),
             'adminpanel_repairs' => $this->showRepairsList($chatId, $messageId, null),
             'adminpanel_repairs_filter' => $this->showRepairsList($chatId, $messageId, $parts[1] ?? null),
             'adminpanel_repair_details' => $this->showRepairDetails($chatId, $messageId, (int) ($parts[1] ?? 0)),
@@ -51,10 +51,16 @@ class AdminPanelHandler
         };
     }
 
-    public function sendPanelMenu(int $chatId, ?int $messageId = null): void
+    public function sendPanelMenu(int $chatId, ?int $messageId = null, ?int $userId = null): void
     {
+        if ($userId !== null) {
+            $this->stateManager->clearUserState($userId);
+        }
+
         $text = "👑 <b>Адмін-панель:</b>\n\nОберіть дію:";
-        $keyboard = $this->keyboard->getAdminPanelMenuKeyboard();
+        $keyboard = $this->keyboard->getAdminPanelMenuKeyboard(
+            $userId !== null && $this->profileService->findCrmAdmin($userId) !== null
+        );
 
         if ($messageId) {
             $this->telegram->editMessage($chatId, $messageId, $text, $keyboard);

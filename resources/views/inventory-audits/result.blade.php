@@ -42,7 +42,7 @@
                 <div class="p-3 text-muted">У кабінеті нічого не відмічено.</div>
             @else
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0 align-middle">
+                    <table class="table table-hover mb-0 align-middle table-stack">
                         <thead class="table-light">
                             <tr>
                                 <th width="15%">Рішення</th>
@@ -55,8 +55,8 @@
                             @foreach($room->items as $item)
                                 @php [$badgeClass, $badgeText] = $resolutionBadges[$item->resolution] ?? ['bg-secondary', '—']; @endphp
                                 <tr>
-                                    <td><span class="badge {{ $badgeClass }}">{{ $badgeText }}</span></td>
-                                    <td>
+                                    <td data-label="Рішення"><span class="badge {{ $badgeClass }}">{{ $badgeText }}</span></td>
+                                    <td class="stack-title">
                                         <strong>{{ $item->equipment_type }}</strong>
                                         <span class="small text-muted">
                                             {{ implode(' · ', array_filter([
@@ -66,8 +66,8 @@
                                             ])) }}
                                         </span>
                                     </td>
-                                    <td>{{ $item->quantity }}</td>
-                                    <td>
+                                    <td data-label="К-сть">{{ $item->quantity }}</td>
+                                    <td data-label="Запис в інвентарі">
                                         @if($item->roomInventory)
                                             <a href="{{ route('inventory.show', $item->roomInventory) }}">#{{ $item->roomInventory->id }} {{ $item->roomInventory->equipment_type }}</a>
                                         @else

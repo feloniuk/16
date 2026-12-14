@@ -6,8 +6,8 @@
 <div class="row">
     <div class="col-md-8">
         <div class="stats-card">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">Запис #{{ $workLog->id }}
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0 d-flex flex-wrap align-items-center gap-2">Запис #{{ $workLog->id }}
                     @switch($workLog->work_type)
                         @case('inventory_transfer')
                             <span class="badge bg-primary">Переміщення</span>
@@ -25,6 +25,14 @@
                             <span class="badge bg-secondary">Інше</span>
                             @break
                     @endswitch
+                    @if($workLog->isInProgress())
+                        <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> {{ $workLog->getStatusLabel() }}</span>
+                    @else
+                        <span class="badge bg-success"><i class="bi bi-check-circle"></i> {{ $workLog->getStatusLabel() }}</span>
+                    @endif
+                    @if($workLog->source === 'telegram')
+                        <span class="badge bg-info text-dark"><i class="bi bi-telegram"></i> Telegram</span>
+                    @endif
                 </h5>
             </div>
 
@@ -32,7 +40,7 @@
                 <div class="row mb-4">
                     <div class="col-md-6">
                         <h6 class="text-muted mb-2">Опис роботи</h6>
-                        <p>{{ $workLog->description }}</p>
+                        <p class="text-break" style="white-space: pre-line;">{{ $workLog->description }}</p>
                     </div>
                     <div class="col-md-6">
                         <h6 class="text-muted mb-2">Тип роботи</h6>
@@ -76,7 +84,7 @@
                     <div class="row mb-4">
                         <div class="col-12">
                             <h6 class="text-muted mb-2">Примітки</h6>
-                            <p>{{ $workLog->notes }}</p>
+                            <p class="text-break" style="white-space: pre-line;">{{ $workLog->notes }}</p>
                         </div>
                     </div>
                 @endif
@@ -109,6 +117,16 @@
                     </a>
 
                     @if(auth()->user()->role === 'admin')
+                        @if($workLog->isInProgress())
+                            <form method="POST" action="{{ route('work-logs.complete', $workLog) }}" class="d-grid">
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" class="btn btn-success">
+                                    <i class="bi bi-check-circle"></i> Завершити
+                                </button>
+                            </form>
+                        @endif
+
                         <a href="{{ route('work-logs.edit', $workLog) }}" class="btn btn-warning">
                             <i class="bi bi-pencil"></i> Редагувати
                         </a>
@@ -126,6 +144,16 @@
                 <h6 class="mb-0">Додаткова інформація</h6>
             </div>
             <div class="card-body">
+                <div class="mb-3">
+                    <h6 class="text-muted mb-2">Статус</h6>
+                    <p class="mb-0">
+                        {{ $workLog->getStatusLabel() }}
+                        @if($workLog->completed_at)
+                            <small class="text-muted d-block">Завершено: {{ $workLog->completed_at->format('d.m.Y H:i') }}</small>
+                        @endif
+                    </p>
+                </div>
+
                 <div class="mb-3">
                     <h6 class="text-muted mb-2">Дата створення запису</h6>
                     <p class="mb-0">{{ $workLog->created_at->format('d.m.Y H:i:s') }}</p>

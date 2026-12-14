@@ -53,7 +53,7 @@
                     </div>
 
                     <div class="table-responsive">
-                        <table class="table table-bordered" id="itemsTable">
+                        <table class="table table-bordered table-stack stack-form" id="itemsTable">
                             <thead class="table-light">
                                 <tr>
                                     <th width="25%">Обладнання *</th>
@@ -73,6 +73,12 @@
                                 </tr>
                             </tfoot>
                         </table>
+                    </div>
+
+                    <div class="d-flex justify-content-end mt-3 d-md-none">
+                        <button type="button" class="btn btn-success btn-sm" onclick="addItemRow()">
+                            <i class="bi bi-plus"></i> Додати обладнання
+                        </button>
                     </div>
 
                     @error('items')
@@ -142,28 +148,28 @@ function addItemRow(itemData = null) {
     const tbody = document.getElementById('itemsTableBody');
     const row = document.createElement('tr');
     row.innerHTML = `
-        <td>
+        <td class="stack-full" data-label="Обладнання *">
             <button type="button" class="btn btn-outline-primary btn-sm w-100 text-start item-select-btn"
                     onclick="showEquipmentSelect(${itemCounter})">
                 <span class="equipment-name">${itemData?.equipment_type || 'Вибрати обладнання...'}</span>
                 <input type="hidden" name="items[${itemCounter}][equipment_id]" class="equipment-id" value="${itemData?.id || ''}">
             </button>
         </td>
-        <td>
+        <td class="stack-full" data-label="Описання проблеми *">
             <textarea name="items[${itemCounter}][repair_description]"
                       class="form-control form-control-sm repair-description" rows="2" required
                       placeholder="Опишіть проблему">${itemData?.repair_description || ''}</textarea>
         </td>
-        <td>
+        <td class="stack-full" data-label="Вартість">
             <input type="number" name="items[${itemCounter}][cost]"
                    class="form-control form-control-sm cost-input"
                    value="${itemData?.cost || ''}" step="0.01" min="0"
                    onchange="calculateTotal()" placeholder="0.00">
         </td>
-        <td>
+        <td class="stack-actions">
             <button type="button" class="btn btn-outline-danger btn-sm"
                     onclick="removeItemRow(this)">
-                <i class="bi bi-trash"></i>
+                <i class="bi bi-trash"></i><span class="d-md-none"> Видалити</span>
             </button>
         </td>
     `;

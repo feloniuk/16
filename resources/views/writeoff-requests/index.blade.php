@@ -69,7 +69,7 @@
 
         <div class="stats-card">
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-0 table-stack">
                     <thead>
                         <tr>
                             <th>Номер</th>
@@ -84,17 +84,17 @@
                     <tbody>
                         @forelse($requests as $req)
                         <tr>
-                            <td>
+                            <td class="stack-title">
                                 <a href="{{ route('writeoff-requests.show', $req) }}" class="fw-semibold text-decoration-none">
                                     {{ $req->request_number }}
                                 </a>
                             </td>
-                            <td>{{ $req->writeoff_date->format('d.m.Y') }}</td>
-                            <td>{{ $req->items_count }}</td>
-                            <td class="text-muted small">{{ Str::limit($req->description, 60) }}</td>
-                            <td>{!! $req->status_badge !!}</td>
-                            <td class="small text-muted">{{ $req->user->name ?? '—' }}</td>
-                            <td>
+                            <td data-label="Дата списання">{{ $req->writeoff_date->format('d.m.Y') }}</td>
+                            <td data-label="Позицій">{{ $req->items_count }}</td>
+                            <td class="text-muted small stack-full" data-label="Опис">{{ Str::limit($req->description, 60) }}</td>
+                            <td data-label="Статус">{!! $req->status_badge !!}</td>
+                            <td class="small text-muted" data-label="Автор">{{ $req->user->name ?? '—' }}</td>
+                            <td class="stack-actions">
                                 <div class="d-flex gap-1">
                                     <a href="{{ route('writeoff-requests.show', $req) }}" class="btn btn-sm btn-outline-primary" title="Переглянути">
                                         <i class="bi bi-eye"></i>

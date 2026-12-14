@@ -262,15 +262,17 @@ This is an internal IT asset & operations management system for a multi-branch o
 - **Purchase requests** (`PurchaseRequest`, `PurchaseRequestItem`) — procurement workflow: submit → approve/reject → split → receive → archive.
 - **Write-off requests** (`WriteoffRequest`, `WriteoffRequestItem`) — asset disposal workflow: submit → approve/reject → complete → archive.
 - **Branches** (`Branch`) and **work logs** (`WorkLog`) for admin/director-facing reporting.
-- **Telegram bot integration** — a parallel interface into the same domain (repairs, cartridges, inventory) for on-the-ground staff, plus a webhook API for external notifications.
+- **Telegram bot integration** — a parallel interface into the same domain (repairs, cartridges, inventory) for on-the-ground staff, plus a webhook API for external notifications. CRM admins (role `admin`, active, linked `telegram_id`) additionally get a work journal (`WorkJournalHandler`, writes `WorkLog` with `status` in_progress/done and `source` telegram) and notes (`NotesHandler`, model `AdminNote`, personal or shared).
+- **Admin notes** (`AdminNote`) — personal notes are visible only to their author, shared ones to all admins and read-only to directors; web UI at `/admin-notes`.
+- **Users** (`UserController`, admin only) — CRM accounts (no hard delete, only deactivation) and Telegram profiles (`telegram_profiles.banned_at` blocks bot access; the older `is_blocked` flag only means "must re-share contact").
 
 The UI is server-rendered Blade (resources/views), using Alpine.js for interactivity and Tailwind v3 for styling — there is no SPA/JS framework.
 
 ### Roles & access control
 
-Authorization is role-string-based (`users.role` column, not a full Spatie-permission setup despite the package being installed). Roles seen in routes: `admin`, `director`, `warehouse_keeper`, `warehouse_manager`. Enforced via the custom `role:...` middleware alias (`App\Http\Middleware\RoleMiddleware`, registered in `app/Http/Kernel.php`) — it also rejects deactivated users (`is_active = false`). `routes/web.php` groups routes by role; check the surrounding `Route::middleware('role:...')` group before adding a new route to know which roles should see it.
+Authorization is role-string-based (`users.role` column, not a full Spatie-permission setup despite the package being installed). Roles seen in routes: `admin`, `director`, `warehouse_keeper`, `warehouse_manager`. Enforced via the custom `role:...` middleware alias (`App\Http\Middleware\RoleMiddleware`, registered in `bootstrap/app.php`) — it also rejects deactivated users (`is_active = false`). `routes/web.php` groups routes by role; check the surrounding `Route::middleware('role:...')` group before adding a new route to know which roles should see it.
 
-This is a **Laravel 10-style application structure** running on Laravel 12 (see Boost guidelines above) — `app/Http/Kernel.php` and `app/Console/Kernel.php` still exist and are the source of truth for middleware/route-service-provider config, there is no `bootstrap/app.php`-based configuration.
+**Application structure (verified 2026-12-14, overrides the generic Boost note above):** this app uses the Laravel 11+ layout. `bootstrap/app.php` is the source of truth — the `role` middleware alias is registered there; service providers are listed in `bootstrap/providers.php`; console commands are closures in `routes/console.php` or auto-discovered classes in `app/Console/Commands/`. There is no `app/Console/Kernel.php` and no `app/Exceptions/Handler.php`; `app/Http/Kernel.php` is a leftover and is not loaded.
 
 ### Telegram bot architecture
 
@@ -299,9 +301,24 @@ php artisan telegram:set-webhook
 php artisan telegram:webhook-info
 php artisan telegram:test-bot
 php artisan telegram:delete-webhook
+php artisan telegram:set-commands          # register the "/" command menu (default + per-chat for directors/CRM admins); --reset removes it
 php artisan support:create-admin {telegram_id} {name}
 php artisan support:stats
 php artisan support:clear-old-states
 ```
 
-Tests run against an in-memory SQLite DB (`phpunit.xml`), so no local DB setup is needed to run the suite.
+Tests run against an in-memory SQLite DB (`phpunit.xml`), so no local DB setup is needed to run the suite. `phpunit.xml` forces a fake Telegram token and `tests/TestCase.php` calls `Http::preventStrayRequests()` — every outgoing HTTP call in a test must be faked. Production is MySQL; a few pages use MySQL-only SQL and cannot render on SQLite, and the SQLite `users.role` enum rejects `warehouse_manager`.
+
+## Mobile-first UI (hard requirement)
+
+The team uses the site mostly from phones. At 360px width no page may scroll horizontally and no table may require a sideways swipe. Shared rules live in `resources/css/app.css` (run `npm run build` after changing it or adding Tailwind classes):
+
+- Read-only tables: add `table-stack` to the `<table>` — under 768px each row becomes a card; desktop is untouched.
+- `<td data-label="Статус">` renders label left / value right; a cell without `data-label` spans the full width.
+- Cell modifiers: `stack-title` (primary cell, first and bold), `stack-full` (label above value, for long text and inputs), `stack-actions` (buttons last, wrapped), `stack-hide` (hidden in card form).
+- `<thead class="stack-head">` + `<th data-label>` keeps a "select all" header card. Rows built by JS/Alpine need the same classes and labels.
+- Rows of heading + buttons must wrap; new pages should prefer card grids over tables.
+
+## Working mode: orchestrator + agents
+
+The main session acts as a conductor: it plans, splits work, briefs the project agents in `.claude/agents/` (`laravel-web`, `telegram-bot`, `mobile-ui`) and verifies their results; it does not write feature code itself. Each brief states the goal and why, the exact file scope and the files NOT to touch (parallel agents must not share files), contracts shared with other agents, how to run PHP/tests, and the expected report.

@@ -30,8 +30,9 @@ class WorkLogFactory extends Factory
             'branch_id' => Branch::where('is_active', true)->inRandomOrder()->first()?->id,
             'room_number' => (string) fake()->numberBetween(1, 999),
             'performed_at' => fake()->dateTimeBetween('-3 months', 'now')->format('Y-m-d'),
-            'user_id' => User::where('is_active', true)->inRandomOrder()->first()?->id ?? 1,
+            'user_id' => User::where('is_active', true)->inRandomOrder()->first()?->id ?? User::factory(),
             'notes' => fake()->optional(0.3)->sentence(),
+            'status' => WorkLog::STATUS_DONE,
             'created_at' => now(),
             'updated_at' => now(),
         ];
@@ -52,6 +53,22 @@ class WorkLogFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'work_type' => 'inventory_transfer',
+        ]);
+    }
+
+    public function inProgress(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => WorkLog::STATUS_IN_PROGRESS,
+            'completed_at' => null,
+        ]);
+    }
+
+    public function fromTelegram(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'work_type' => 'manual',
+            'source' => 'telegram',
         ]);
     }
 

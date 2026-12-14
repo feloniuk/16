@@ -5,8 +5,10 @@ namespace App\Services\Telegram;
 use App\Services\Telegram\Handlers\AdminPanelHandler;
 use App\Services\Telegram\Handlers\CartridgeHandler;
 use App\Services\Telegram\Handlers\InventoryHandler;
+use App\Services\Telegram\Handlers\NotesHandler;
 use App\Services\Telegram\Handlers\OnboardingHandler;
 use App\Services\Telegram\Handlers\RepairHandler;
+use App\Services\Telegram\Handlers\WorkJournalHandler;
 use Illuminate\Support\Facades\Log;
 
 class CallbackHandler
@@ -29,6 +31,10 @@ class CallbackHandler
 
     private TelegramProfileService $profileService;
 
+    private WorkJournalHandler $workJournalHandler;
+
+    private NotesHandler $notesHandler;
+
     public function __construct(
         TelegramService $telegram,
         StateManager $stateManager,
@@ -38,7 +44,9 @@ class CallbackHandler
         InventoryHandler $inventoryHandler,
         OnboardingHandler $onboardingHandler,
         AdminPanelHandler $adminPanelHandler,
-        TelegramProfileService $profileService
+        TelegramProfileService $profileService,
+        WorkJournalHandler $workJournalHandler,
+        NotesHandler $notesHandler
     ) {
         $this->telegram = $telegram;
         $this->stateManager = $stateManager;
@@ -49,6 +57,8 @@ class CallbackHandler
         $this->onboardingHandler = $onboardingHandler;
         $this->adminPanelHandler = $adminPanelHandler;
         $this->profileService = $profileService;
+        $this->workJournalHandler = $workJournalHandler;
+        $this->notesHandler = $notesHandler;
     }
 
     public function handle(array $callbackQuery): void
@@ -77,6 +87,13 @@ class CallbackHandler
 
             // Подтверждение получения callback (очень важно!)
             $this->telegram->answerCallbackQuery($callbackId);
+
+            if ($this->profileService->isBanned($userId)) {
+                $this->stateManager->clearUserState($userId);
+                $this->telegram->sendMessage($chatId, TelegramProfileService::BANNED_MESSAGE);
+
+                return;
+            }
 
             if ($this->profileService->isBlocked($userId)) {
                 $this->onboardingHandler->requestContactForBlockedProfile($chatId, $userId);
@@ -107,7 +124,10 @@ class CallbackHandler
                     $this->inventoryHandler->handleCallback($callbackQuery);
                 } elseif (str_starts_with($data, 'adminpanel_')) {
                     $this->adminPanelHandler->handleCallback($callbackQuery);
-
+                } elseif (str_starts_with($data, 'worklog_')) {
+                    $this->workJournalHandler->handleCallback($callbackQuery);
+                } elseif (str_starts_with($data, 'note_')) {
+                    $this->notesHandler->handleCallback($callbackQuery);
                 } elseif (str_starts_with($data, 'onboarding_')) {
                     $this->onboardingHandler->handleCallback($callbackQuery);
                 } elseif (str_starts_with($data, 'branch_select:')) {
@@ -273,7 +293,7 @@ class CallbackHandler
             $this->telegram->editMessageSafe(
                 $chatId,
                 $messageId,
-                "❓ <b>Невідома дія:</b> {$data}\n\nПовертаємося в головне меню:",
+                '❓ <b>Невідома дія:</b> '.TextFormatter::escape($data)."\n\nПовертаємося в головне меню:",
                 $this->keyboard->getMainMenuKeyboard($userId)
             );
         } catch (\Exception $e) {

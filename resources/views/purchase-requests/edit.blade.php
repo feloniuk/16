@@ -68,10 +68,10 @@
                         </div>
 
                         <div class="table-responsive">
-                            <table class="table table-bordered" id="itemsTable">
-                                <thead class="table-light">
+                            <table class="table table-bordered table-stack stack-form" id="itemsTable">
+                                <thead class="table-light stack-head">
                                     <tr>
-                                        <th width="4%"><input type="checkbox" id="selectAllCheckbox" onchange="toggleAllCheckboxes()"></th>
+                                        <th width="4%" data-label="Вибрати всі"><input type="checkbox" id="selectAllCheckbox" onchange="toggleAllCheckboxes()"></th>
                                         <th width="28%">Назва товару *</th>
                                         <th width="10%">Код</th>
                                         <th width="8%">Кількість *</th>
@@ -85,10 +85,10 @@
                                 <tbody id="itemsTableBody">
                                     @foreach($purchaseRequest->items as $index => $item)
                                         <tr>
-                                            <td class="text-center">
+                                            <td class="text-center" data-label="Вибрати">
                                                 <input type="checkbox" class="item-checkbox" data-item-index="{{ $index }}" data-item-id="{{ $item->id }}" data-item-name="{{ $item->item_name }}" onchange="updateSplitButtonVisibility()">
                                             </td>
-                                            <td>
+                                            <td class="stack-full" data-label="Назва товару *">
                                                 <div class="input-group input-group-sm">
                                                     <input type="hidden" name="items[{{ $index }}][id]" value="{{ $item->id }}">
                                                     <input type="text" name="items[{{ $index }}][item_name]"
@@ -101,31 +101,31 @@
                                                     </button>
                                                 </div>
                                             </td>
-                                            <td>
+                                            <td data-label="Код">
                                                 <input type="text" class="form-control form-control-sm item-code"
                                                        value="{{ $item->item_code }}" readonly>
                                                 <input type="hidden" name="items[{{ $index }}][item_code]" value="{{ $item->item_code }}">
                                             </td>
-                                            <td>
+                                            <td class="stack-half" data-label="Кількість *">
                                                 <input type="number" name="items[{{ $index }}][quantity]"
                                                        class="form-control form-control-sm quantity-input"
                                                        value="{{ $item->quantity }}"
                                                        min="1" required
                                                        onchange="calculateRowTotal(this)">
                                             </td>
-                                            <td>
+                                            <td class="stack-half" data-label="Одиниця *">
                                                 <input type="text" name="items[{{ $index }}][unit]"
                                                        class="form-control form-control-sm"
                                                        value="{{ $item->unit }}" required>
                                             </td>
-                                            <td>
+                                            <td class="stack-half" data-label="Очікувана ціна">
                                                 <input type="number" name="items[{{ $index }}][estimated_price]"
                                                        class="form-control form-control-sm price-input"
                                                        value="{{ $item->estimated_price }}"
                                                        step="0.01" min="0" placeholder="0.00"
                                                        onchange="calculateRowTotal(this)">
                                             </td>
-                                            <td>
+                                            <td class="stack-half" data-label="Категорія">
                                                 <select name="items[{{ $index }}][category]" class="form-select form-select-sm category-select">
                                                     <option value="">Без категорії</option>
                                                     @foreach($categories as $category)
@@ -133,12 +133,12 @@
                                                     @endforeach
                                                 </select>
                                             </td>
-                                            <td>
+                                            <td data-label="Сума">
                                                 <span class="row-total fw-bold">{{ number_format($item->total, 2) }} грн</span>
                                             </td>
-                                            <td>
+                                            <td class="stack-actions">
                                                 <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeItemRow(this)">
-                                                    <i class="bi bi-trash"></i>
+                                                    <i class="bi bi-trash"></i><span class="d-md-none"> Видалити</span>
                                                 </button>
                                             </td>
                                         </tr>
@@ -184,7 +184,7 @@
                             <i class="bi bi-list-ul"></i> Товарів у заявці: <strong id="itemsCountBar">{{ $purchaseRequest->items->count() }}</strong>
                             <span class="ms-2">Разом: <strong id="totalAmountBar">{{ number_format($purchaseRequest->total_amount, 2) }} грн</strong></span>
                         </div>
-                        <div class="d-flex gap-2">
+                        <div class="d-flex flex-nowrap gap-2">
                             <a href="{{ route('purchase-requests.show', $purchaseRequest) }}" class="btn btn-outline-secondary btn-lg">
                                 Скасувати
                             </a>
@@ -264,7 +264,7 @@
             </div>
             <div class="modal-body">
                 <div class="table-responsive">
-                    <table class="table table-sm">
+                    <table class="table table-sm table-stack">
                         <thead>
                             <tr>
                                 <th>Позиція</th>
@@ -323,10 +323,10 @@ function addItemRow(itemData = null) {
     const tbody = document.getElementById('itemsTableBody');
     const row = document.createElement('tr');
     row.innerHTML = `
-        <td class="text-center">
+        <td class="text-center" data-label="Вибрати">
             <input type="checkbox" class="item-checkbox" data-item-index="${itemCounter}" onchange="updateSplitButtonVisibility()">
         </td>
-        <td>
+        <td class="stack-full" data-label="Назва товару *">
             <div class="input-group input-group-sm">
                 <input type="text" name="items[${itemCounter}][item_name]"
                        class="form-control form-control-sm item-name-input"
@@ -338,42 +338,42 @@ function addItemRow(itemData = null) {
                 </button>
             </div>
         </td>
-        <td>
+        <td data-label="Код">
             <input type="text" class="form-control form-control-sm item-code"
                    value="${itemData?.inventory_number || ''}" readonly>
             <input type="hidden" name="items[${itemCounter}][item_code]" value="${itemData?.inventory_number || ''}">
         </td>
-        <td>
+        <td class="stack-half" data-label="Кількість *">
             <input type="number" name="items[${itemCounter}][quantity]"
                    class="form-control form-control-sm quantity-input"
                    value="${itemData?.quantity || 1}"
                    min="1" required
                    onchange="calculateRowTotal(this)">
         </td>
-        <td>
+        <td class="stack-half" data-label="Одиниця *">
             <input type="text" name="items[${itemCounter}][unit]"
                    class="form-control form-control-sm"
                    value="${itemData?.unit || 'шт'}" required>
         </td>
-        <td>
+        <td class="stack-half" data-label="Очікувана ціна">
             <input type="number" name="items[${itemCounter}][estimated_price]"
                    class="form-control form-control-sm price-input"
                    value="${itemData?.price || ''}"
                    step="0.01" min="0" placeholder="0.00"
                    onchange="calculateRowTotal(this)">
         </td>
-        <td>
+        <td class="stack-half" data-label="Категорія">
             <select name="items[${itemCounter}][category]" class="form-select form-select-sm category-select">
                 <option value="">Без категорії</option>
                 ${availableCategories.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('')}
             </select>
         </td>
-        <td>
+        <td data-label="Сума">
             <span class="row-total fw-bold">0.00 грн</span>
         </td>
-        <td>
+        <td class="stack-actions">
             <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeItemRow(this)">
-                <i class="bi bi-trash"></i>
+                <i class="bi bi-trash"></i><span class="d-md-none"> Видалити</span>
             </button>
         </td>
     `;
@@ -738,16 +738,16 @@ function showReceiveModal() {
             }
 
             row.innerHTML = `
-                <td>
+                <td class="stack-title">
                     <strong>${itemData.name}</strong>
                 </td>
-                <td>
+                <td data-label="Замовлено">
                     <span class="badge bg-info">${itemData.quantity} ${itemData.unit}</span>
                 </td>
-                <td>
+                <td data-label="Факт (шт)">
                     <input type="number" class="form-control form-control-sm receive-quantity" value="${itemData.quantity}" min="1" data-item-index="${itemData.index}">
                 </td>
-                <td>
+                <td class="stack-full" data-label="Склад">
                     ${warehouseHTML}
                 </td>
             `;
@@ -917,6 +917,16 @@ function executeReceive() {
     gap: .75rem;
     border-radius: .5rem;
     flex-wrap: wrap;
+}
+@media (max-width: 767.98px) {
+    .sticky-save-bar {
+        padding: .5rem .75rem;
+        gap: .5rem;
+    }
+    .sticky-save-bar .btn-lg {
+        padding: .375rem .75rem;
+        font-size: 1rem;
+    }
 }
 </style>
 @endpush

@@ -97,7 +97,7 @@
         Топ-5 видачі цього місяця — {{ ucfirst($activeCategory) }}
     </h5>
     <div class="table-responsive">
-        <table class="table table-sm mb-0">
+        <table class="table table-sm mb-0 table-stack">
             <thead class="table-light">
                 <tr>
                     <th>#</th>
@@ -109,10 +109,10 @@
             <tbody>
                 @foreach($topIssuedThisMonth as $i => $item)
                 <tr>
-                    <td class="text-muted">{{ $i + 1 }}</td>
-                    <td>{{ $item->full_name ?: $item->equipment_type }}</td>
-                    <td class="text-center"><strong>{{ $item->total_issued }}</strong></td>
-                    <td class="text-end text-muted">{{ $item->unit }}</td>
+                    <td class="text-muted stack-hide">{{ $i + 1 }}</td>
+                    <td class="stack-title">{{ $item->full_name ?: $item->equipment_type }}</td>
+                    <td class="text-center" data-label="Видано"><strong>{{ $item->total_issued }}</strong></td>
+                    <td class="text-end text-muted" data-label="Одиниця">{{ $item->unit }}</td>
                 </tr>
                 @endforeach
             </tbody>
@@ -124,7 +124,7 @@
 <!-- Таблиця -->
 <div class="stats-card p-4">
     <div class="table-responsive">
-        <table class="table">
+        <table class="table table-stack">
             <thead>
                 <tr>
                     <th>Назва</th>
@@ -140,25 +140,25 @@
             <tbody>
                 @forelse($items as $item)
                     <tr>
-                        <td>
+                        <td class="stack-title">
                             <strong>{{ $item->equipment_type }}</strong>
                             @if($item->brand)
                                 <br><small class="text-muted">{{ $item->brand }} {{ $item->model }}</small>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="Код">
                             <code>{{ $item->inventory_number }}</code>
                         </td>
-                        <td>{{ $item->category ?? '-' }}</td>
-                        <td>
+                        <td data-label="Категорія">{{ $item->category ?? '-' }}</td>
+                        <td data-label="Кількість">
                             <strong>{{ $item->quantity }}</strong> {{ $item->unit }}
                         </td>
-                        <td>{{ number_format($item->price ?? 0, 2, ',', ' ') }} ₴</td>
-                        <td>
+                        <td data-label="Ціна">{{ number_format($item->price ?? 0, 2, ',', ' ') }} ₴</td>
+                        <td data-label="Сумма">
                             <strong>{{ number_format(($item->quantity * ($item->price ?? 0)), 2, ',', ' ') }} ₴</strong>
                         </td>
-                        <td>{{ $item->min_quantity ?? '-' }} {{ $item->unit }}</td>
-                        <td>
+                        <td data-label="Мін. запас">{{ $item->min_quantity ?? '-' }} {{ $item->unit }}</td>
+                        <td data-label="Статус">
                             @if($item->isLowStock())
                                 <span class="badge bg-danger">Критично низький</span>
                             @elseif($item->quantity < ($item->min_quantity ?? 0) * 1.5)

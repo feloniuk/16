@@ -9,11 +9,16 @@
         <div class="stats-card p-4">
             <div class="d-flex justify-content-between align-items-start mb-4">
                 <div>
-                    <h4>{{ $item->equipment_type }}</h4>
+                    <h4>
+                        {{ $item->equipment_type }}
+                        @if($item->isArchived())
+                            <span class="badge bg-secondary"><i class="bi bi-archive"></i> В архіві</span>
+                        @endif
+                    </h4>
                     <p class="text-muted mb-0">Код товару: <strong>{{ $item->inventory_number }}</strong></p>
                 </div>
                 <div>
-                    @if($item->quantity > 0)
+                    @if($item->quantity > 0 && ! $item->isArchived())
                     <button type="button" class="btn btn-info me-2" data-bs-toggle="modal" data-bs-target="#batchIssueModal">
                         <i class="bi bi-box-arrow-right"></i> Видати кілька позицій
                     </button>
@@ -74,7 +79,7 @@
         <div class="stats-card p-4 mt-4">
             <h5 class="mb-3">Останні рухи товару</h5>
             <div class="table-responsive">
-                <table class="table table-sm">
+                <table class="table table-sm table-stack">
                     <thead>
                         <tr>
                             <th>Дата</th>
@@ -88,9 +93,9 @@
                     <tbody>
                         @foreach($item->movements as $movement)
                         <tr>
-                            <td>{{ $movement->operation_date->format('d.m.Y') }}</td>
-                            <td>{!! $movement->type_badge !!}</td>
-                            <td>
+                            <td class="stack-title">{{ $movement->operation_date->format('d.m.Y') }}</td>
+                            <td data-label="Операція">{!! $movement->type_badge !!}</td>
+                            <td data-label="Кількість">
                                 @if($movement->type === 'receipt' || ($movement->type === 'inventory' && $movement->quantity > 0))
                                     <span class="text-success">+{{ abs($movement->quantity) }}</span>
                                 @elseif($movement->type === 'transfer')
@@ -99,9 +104,9 @@
                                     <span class="text-danger">-{{ abs($movement->quantity) }}</span>
                                 @endif
                             </td>
-                            <td><span class="badge bg-info">{{ $movement->balance_after }}</span></td>
-                            <td>{{ $movement->user->name }}</td>
-                            <td>{{ $movement->note ?: '-' }}</td>
+                            <td data-label="Залишок"><span class="badge bg-info">{{ $movement->balance_after }}</span></td>
+                            <td data-label="Користувач">{{ $movement->user->name }}</td>
+                            <td class="stack-full" data-label="Примітка">{{ $movement->note ?: '-' }}</td>
                         </tr>
                         @endforeach
                     </tbody>
@@ -116,6 +121,15 @@
             <h5 class="mb-3">Операції з товаром</h5>
             
             <div class="d-grid gap-2">
+                @if($item->isArchived())
+                <form method="POST" action="{{ route('warehouse.restore-by-name') }}" class="d-grid">
+                    @csrf
+                    <input type="hidden" name="equipment_type" value="{{ $item->equipment_type }}">
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-arrow-counterclockwise"></i> Відновити з архіву
+                    </button>
+                </form>
+                @else
                 @if($item->quantity > 0)
                 <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#issueModal">
                     <i class="bi bi-box-arrow-right"></i> Видати товар
@@ -125,6 +139,7 @@
                 <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#receiptModal">
                     <i class="bi bi-box-arrow-in-left"></i> Надходження товару
                 </button>
+                @endif
                 
                 <a href="{{ route('warehouse.edit', $item) }}" class="btn btn-outline-warning">
                     <i class="bi bi-pencil"></i> Редагувати товар

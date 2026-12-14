@@ -53,6 +53,7 @@ class PurchaseRequestController extends Controller
     {
         // Товари складу з room_inventory, згруповані по найменуванню
         $warehouseItems = RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)
+            ->notArchived()
             ->select(
                 'equipment_type',
                 DB::raw('GROUP_CONCAT(COALESCE(full_name, "") ORDER BY id DESC LIMIT 1) as full_name'),
@@ -80,6 +81,7 @@ class PurchaseRequestController extends Controller
             DB::raw('MAX(inventory_number) as inventory_number')
         )
             ->where('branch_id', self::WAREHOUSE_BRANCH_ID)
+            ->notArchived()
             ->groupBy('equipment_type')
             ->havingRaw('SUM(quantity) <= MAX(min_quantity)')
             ->orderBy('equipment_type')
@@ -87,6 +89,7 @@ class PurchaseRequestController extends Controller
 
         // Категорії для dropdown
         $categories = RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)
+            ->notArchived()
             ->whereNotNull('category')
             ->distinct()
             ->pluck('category')
@@ -139,6 +142,7 @@ class PurchaseRequestController extends Controller
 
         // Товари складу з room_inventory, згруповані по найменуванню
         $warehouseItems = RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)
+            ->notArchived()
             ->select(
                 'equipment_type',
                 DB::raw('GROUP_CONCAT(COALESCE(full_name, "") ORDER BY id DESC LIMIT 1) as full_name'),
@@ -469,6 +473,13 @@ class PurchaseRequestController extends Controller
                         $inventory = RoomInventory::findOrFail($itemData['existing_inventory_id']);
                         // Оновити warehouse_item_id на PurchaseRequestItem
                         $purchaseRequestItem->update(['warehouse_item_id' => $inventory->id]);
+                    }
+
+                    if ($inventory->isArchived()) {
+                        RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)
+                            ->where('equipment_type', $inventory->equipment_type)
+                            ->update(['archived_at' => null]);
+                        $inventory->refresh();
                     }
 
                     // Збільшити quantity

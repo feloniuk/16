@@ -42,6 +42,7 @@ return [
         'timeout' => env('TELEGRAM_TIMEOUT', 30),
         'retry_attempts' => env('TELEGRAM_RETRY_ATTEMPTS', 3),
         'rate_limit_per_chat' => env('TELEGRAM_RATE_LIMIT_PER_CHAT', 30), // сообщений в минуту
+        'sync_command_menu' => filter_var(env('TELEGRAM_SYNC_COMMAND_MENU', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
 ];

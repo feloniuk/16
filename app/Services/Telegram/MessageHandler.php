@@ -3,11 +3,14 @@
 namespace App\Services\Telegram;
 
 use App\Models\Branch;
+use App\Models\WorkLog;
 use App\Services\Telegram\Handlers\AdminPanelHandler;
 use App\Services\Telegram\Handlers\CartridgeHandler;
 use App\Services\Telegram\Handlers\InventoryHandler;
+use App\Services\Telegram\Handlers\NotesHandler;
 use App\Services\Telegram\Handlers\OnboardingHandler;
 use App\Services\Telegram\Handlers\RepairHandler;
+use App\Services\Telegram\Handlers\WorkJournalHandler;
 use Illuminate\Support\Facades\Log;
 
 class MessageHandler
@@ -32,6 +35,10 @@ class MessageHandler
 
     private TelegramProfileService $profileService;
 
+    private WorkJournalHandler $workJournalHandler;
+
+    private NotesHandler $notesHandler;
+
     public function __construct(
         TelegramService $telegram,
         StateManager $stateManager,
@@ -42,7 +49,9 @@ class MessageHandler
         InventoryHandler $inventoryHandler,
         OnboardingHandler $onboardingHandler,
         AdminPanelHandler $adminPanelHandler,
-        TelegramProfileService $profileService
+        TelegramProfileService $profileService,
+        WorkJournalHandler $workJournalHandler,
+        NotesHandler $notesHandler
     ) {
         $this->telegram = $telegram;
         $this->stateManager = $stateManager;
@@ -54,6 +63,8 @@ class MessageHandler
         $this->onboardingHandler = $onboardingHandler;
         $this->adminPanelHandler = $adminPanelHandler;
         $this->profileService = $profileService;
+        $this->workJournalHandler = $workJournalHandler;
+        $this->notesHandler = $notesHandler;
     }
 
     public function handle(array $message): void
@@ -64,6 +75,13 @@ class MessageHandler
         $text = $message['text'] ?? '';
 
         Log::info("Processing message from user {$userId}: {$text}");
+
+        if ($this->profileService->isBanned($userId)) {
+            $this->stateManager->clearUserState($userId);
+            $this->telegram->sendMessage($chatId, TelegramProfileService::BANNED_MESSAGE);
+
+            return;
+        }
 
         // Поділ контакту (кнопка request_contact)
         if (isset($message['contact'])) {
@@ -163,6 +181,8 @@ class MessageHandler
     {
         Log::info("Handling command: {$command} for user: {$userId}");
 
+        [$command, $arguments] = $this->parseCommand($command);
+
         switch ($command) {
             case '/start':
                 $this->handleStartCommand($chatId, $userId, $username);
@@ -179,10 +199,51 @@ class MessageHandler
             case '/status':
                 $this->handleStatusCommand($chatId, $userId);
                 break;
+            case '/done':
+            case '/doing':
+            case '/open':
+            case '/today':
+            case '/note':
+            case '/notes':
+                $this->handleCrmAdminCommand($chatId, $userId, $command, $arguments);
+                break;
             default:
                 $this->handleUnknownCommand($chatId, $userId, $command);
                 break;
         }
+    }
+
+    /**
+     * Splits "/done@my_bot some text" into the bare lower-cased command and its arguments.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function parseCommand(string $text): array
+    {
+        $parts = preg_split('/\s+/u', trim($text), 2);
+        $command = mb_strtolower(explode('@', $parts[0] ?? '')[0]);
+
+        return [$command, trim($parts[1] ?? '')];
+    }
+
+    private function handleCrmAdminCommand(int $chatId, int $userId, string $command, string $arguments): void
+    {
+        if (! $this->profileService->findCrmAdmin($userId)) {
+            $this->telegram->sendMessage($chatId, '❌ Недостатньо прав.');
+
+            return;
+        }
+
+        $this->stateManager->clearUserState($userId);
+
+        match ($command) {
+            '/done' => $this->workJournalHandler->handleQuickCommand($chatId, $userId, WorkLog::STATUS_DONE, $arguments),
+            '/doing' => $this->workJournalHandler->handleQuickCommand($chatId, $userId, WorkLog::STATUS_IN_PROGRESS, $arguments),
+            '/open' => $this->workJournalHandler->sendOpenList($chatId, $userId),
+            '/today' => $this->workJournalHandler->sendToday($chatId, $userId),
+            '/note' => $this->notesHandler->handleQuickCommand($chatId, $userId, $arguments),
+            '/notes' => $this->notesHandler->sendMenu($chatId, $userId),
+        };
     }
 
     private function handleStartCommand(int $chatId, int $userId, ?string $username): void
@@ -197,15 +258,26 @@ class MessageHandler
         $text = "📋 <b>Довідка</b>\n\n".
                "🔧 <b>Виклик IT майстра</b> — заявка на ремонт обладнання\n".
                "🖨️ <b>Заміна картриджа</b> — запит на заміну картриджа\n\n".
-               "📞 <b>Команди:</b>\n".
-               "/start - Головне меню\n".
-               "/help - Ця довідка\n".
-               "/cancel - Скасувати поточну дію\n".
-               "/admin - Панель адміністратора (тільки для адміністраторів)\n".
-               "/status - Статистика системи\n\n".
+               BotCommandRegistry::helpText($this->commandAudienceOf($userId))."\n\n".
                '❓ Питання? Зв\'яжіться з адміністратором.';
 
         $this->telegram->sendMessage($chatId, $text, $this->keyboard->getMainMenuKeyboard($userId));
+    }
+
+    /**
+     * Mirrors the access checks of the command handlers, so /help lists exactly what the user may run.
+     */
+    private function commandAudienceOf(int $userId): string
+    {
+        if ($this->profileService->findCrmAdmin($userId)) {
+            return BotCommandRegistry::AUDIENCE_CRM_ADMIN;
+        }
+
+        if ($this->profileService->isRecognizedAdmin($userId)) {
+            return BotCommandRegistry::AUDIENCE_RECOGNIZED_ADMIN;
+        }
+
+        return BotCommandRegistry::AUDIENCE_PUBLIC;
     }
 
     private function handleCancelCommand(int $chatId, int $userId): void
@@ -221,7 +293,7 @@ class MessageHandler
     private function handleAdminCommand(int $chatId, int $userId): void
     {
         if ($this->profileService->isRecognizedAdmin($userId)) {
-            $this->adminPanelHandler->sendPanelMenu($chatId);
+            $this->adminPanelHandler->sendPanelMenu($chatId, null, $userId);
         } else {
             $this->telegram->sendMessage($chatId, '❌ Недостатньо прав.');
         }
@@ -240,7 +312,7 @@ class MessageHandler
     {
         $this->telegram->sendMessage(
             $chatId,
-            "❓ Невідома команда: {$command}. Наберіть /help для довідки.",
+            '❓ Невідома команда: '.TextFormatter::escape($command).'. Наберіть /help для довідки.',
             $this->keyboard->getMainMenuKeyboard($userId)
         );
     }
@@ -296,6 +368,22 @@ class MessageHandler
                 break;
             case 'inventory_number':
                 $this->inventoryHandler->handleInventoryNumber($chatId, $userId, $username, $text);
+                break;
+
+                // Work journal states (CRM admins only)
+            case WorkJournalHandler::STATE_AWAITING_TEXT:
+                $this->workJournalHandler->handleTextInput($chatId, $userId, $text);
+                break;
+            case WorkJournalHandler::STATE_AWAITING_ROOM:
+                $this->workJournalHandler->handleRoomInput($chatId, $userId, $text);
+                break;
+            case WorkJournalHandler::STATE_AWAITING_NOTE:
+                $this->workJournalHandler->handleNoteInput($chatId, $userId, $text);
+                break;
+
+                // Notes states (CRM admins only)
+            case NotesHandler::STATE_AWAITING_TEXT:
+                $this->notesHandler->handleTextInput($chatId, $userId, $text);
                 break;
 
                 // Onboarding states

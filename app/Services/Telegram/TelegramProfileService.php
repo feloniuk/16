@@ -7,6 +7,10 @@ use App\Models\User;
 
 class TelegramProfileService
 {
+    public const CRM_ADMIN_ONLY_MESSAGE = '❌ Ця функція доступна лише адміністраторам CRM. Якщо ви адміністратор — прив\'яжіть Telegram у своєму профілі на сайті.';
+
+    public const BANNED_MESSAGE = '⛔ Доступ до бота обмежено. Зверніться до адміністратора.';
+
     /**
      * @param  array<string, mixed>  $from
      */
@@ -50,6 +54,27 @@ class TelegramProfileService
             'notifications_enabled' => true,
             'last_interaction_at' => now(),
         ]);
+    }
+
+    /**
+     * The active CRM administrator linked to this Telegram account, if any.
+     * Directors and other roles are deliberately excluded.
+     */
+    public function findCrmAdmin(int $telegramUserId): ?User
+    {
+        return User::query()
+            ->where('telegram_id', $telegramUserId)
+            ->where('role', 'admin')
+            ->where('is_active', true)
+            ->first();
+    }
+
+    public function isBanned(int $telegramUserId): bool
+    {
+        return TelegramProfile::query()
+            ->where('telegram_user_id', $telegramUserId)
+            ->whereNotNull('banned_at')
+            ->exists();
     }
 
     public function isRecognizedAdmin(int $telegramUserId): bool

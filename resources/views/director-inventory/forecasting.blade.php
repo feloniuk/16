@@ -107,7 +107,7 @@
         </div>
     @else
         <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle">
+            <table class="table table-sm table-hover align-middle table-stack">
                 <thead class="table-light">
                     <tr>
                         <th>Найменування</th>
@@ -122,21 +122,21 @@
                 <tbody>
                     @foreach($consumablesForecast->sortByDesc(fn($i) => match($i->urgency) { 'depleted' => 4, 'critical' => 3, 'warning' => 2, default => 1 }) as $item)
                     <tr class="{{ in_array($item->urgency, ['depleted','critical']) ? 'table-danger' : ($item->urgency === 'warning' ? 'table-warning' : '') }}">
-                        <td>
+                        <td class="stack-title">
                             <strong>{{ $item->full_name ?: $item->equipment_type }}</strong>
                             @if($item->full_name && $item->equipment_type !== $item->full_name)
                                 <br><small class="text-muted">{{ $item->equipment_type }}</small>
                             @endif
                         </td>
-                        <td><span class="badge bg-secondary">{{ $item->category }}</span></td>
-                        <td class="text-center">
+                        <td data-label="Категорія"><span class="badge bg-secondary">{{ $item->category }}</span></td>
+                        <td class="text-center" data-label="Залишок">
                             <strong class="{{ $item->current_stock <= 0 ? 'text-danger' : '' }}">
                                 {{ $item->current_stock }}
                             </strong> {{ $item->unit }}
                         </td>
-                        <td class="text-center">{{ $item->total_issued }} {{ $item->unit }}</td>
-                        <td class="text-center">{{ $item->avg_monthly }} {{ $item->unit }}</td>
-                        <td class="text-center">
+                        <td class="text-center" data-label="Видано за {{ $months }} міс.">{{ $item->total_issued }} {{ $item->unit }}</td>
+                        <td class="text-center" data-label="Сер./місяць">{{ $item->avg_monthly }} {{ $item->unit }}</td>
+                        <td class="text-center" data-label="Залишилось">
                             @if($item->days_left === null)
                                 <span class="text-muted">—</span>
                             @elseif($item->days_left <= 0)
@@ -148,7 +148,7 @@
                                 @endif
                             @endif
                         </td>
-                        <td class="text-center">
+                        <td class="text-center" data-label="Статус">
                             @switch($item->urgency)
                                 @case('depleted')
                                     <span class="badge bg-danger">Вичерпано</span>
@@ -181,7 +181,7 @@
                 <div class="text-center text-muted py-3">Немає даних</div>
             @else
                 <div class="table-responsive">
-                    <table class="table table-sm">
+                    <table class="table table-sm table-stack">
                         <thead class="table-light">
                             <tr>
                                 <th>Тип картриджа</th>
@@ -193,9 +193,9 @@
                             @php $cartridgeTotal = $cartridgeByType->sum('count'); @endphp
                             @foreach($cartridgeByType as $type)
                             <tr>
-                                <td>{{ $type->cartridge_type ?: '(не вказано)' }}</td>
-                                <td class="text-center"><strong>{{ $type->count }}</strong></td>
-                                <td class="text-end">
+                                <td class="stack-title">{{ $type->cartridge_type ?: '(не вказано)' }}</td>
+                                <td class="text-center" data-label="Замін"><strong>{{ $type->count }}</strong></td>
+                                <td class="text-end" data-label="Частка">
                                     @if($cartridgeTotal > 0)
                                         <div class="d-flex align-items-center justify-content-end gap-2">
                                             <div class="progress" style="width:60px; height:6px;">
@@ -222,7 +222,7 @@
                 <div class="text-center text-muted py-3">Немає даних</div>
             @else
                 <div class="table-responsive">
-                    <table class="table table-sm">
+                    <table class="table table-sm table-stack">
                         <thead class="table-light">
                             <tr>
                                 <th>#</th>
@@ -235,14 +235,14 @@
                         <tbody>
                             @foreach($topIssuedItems as $i => $item)
                             <tr>
-                                <td class="text-muted">{{ $i + 1 }}</td>
-                                <td>
+                                <td class="text-muted stack-hide">{{ $i + 1 }}</td>
+                                <td class="stack-title">
                                     <strong>{{ $item->full_name ?: $item->equipment_type }}</strong>
                                     <br><small class="text-muted">{{ $item->category }}</small>
                                 </td>
-                                <td class="text-center">{{ $item->total_issued }} {{ $item->unit }}</td>
-                                <td class="text-center">{{ $item->avg_monthly }}</td>
-                                <td class="text-center">
+                                <td class="text-center" data-label="Видано">{{ $item->total_issued }} {{ $item->unit }}</td>
+                                <td class="text-center" data-label="Сер./міс.">{{ $item->avg_monthly }}</td>
+                                <td class="text-center" data-label="Залишилось">
                                     @if($item->days_left === null)
                                         <span class="text-muted">—</span>
                                     @elseif($item->days_left <= 0)

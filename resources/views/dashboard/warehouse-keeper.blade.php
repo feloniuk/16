@@ -189,7 +189,7 @@
             
             @if($recentMovements->count() > 0)
                 <div class="table-responsive">
-                    <table class="table table-sm table-hover">
+                    <table class="table table-sm table-hover table-stack">
                         <thead class="table-light">
                             <tr>
                                 <th>Дата</th>
@@ -202,21 +202,21 @@
                         <tbody>
                             @foreach($recentMovements as $movement)
                             <tr>
-                                <td>
+                                <td data-label="Дата">
                                     <small>{{ $movement->operation_date->format('d.m.Y') }}</small>
                                 </td>
-                                <td>
+                                <td class="stack-title">
                                     <strong>{{ $movement->warehouseItem->name }}</strong>
                                 </td>
-                                <td>{!! $movement->type_badge !!}</td>
-                                <td>
+                                <td data-label="Операція">{!! $movement->type_badge !!}</td>
+                                <td data-label="Кількість">
                                     @if($movement->quantity > 0)
                                         <span class="text-success">+{{ $movement->quantity }}</span>
                                     @else
                                         <span class="text-danger">{{ $movement->quantity }}</span>
                                     @endif
                                 </td>
-                                <td>
+                                <td data-label="Залишок">
                                     <span class="badge bg-info">{{ $movement->balance_after }}</span>
                                 </td>
                             </tr>

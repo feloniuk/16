@@ -63,7 +63,7 @@
     <div class="card-body p-0">
         @if($requests->count() > 0)
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-0 table-stack">
                     <thead class="table-light">
                         <tr>
                             <th>№ заявки</th>
@@ -79,7 +79,7 @@
                     <tbody>
                         @foreach($requests as $request)
                         <tr>
-                            <td>
+                            <td class="stack-title">
                                 <strong>{{ $request->request_number }}</strong>
                                 @if($request->items->count() > 0)
                                     @php
@@ -98,24 +98,24 @@
                                     </button>
                                 @endif
                             </td>
-                            <td>{{ $request->user->name }}</td>
-                            <td>
+                            <td data-label="Ініціатор">{{ $request->user->name }}</td>
+                            <td data-label="Кількість позицій">
                                 <span class="badge bg-info">{{ $request->items_count }} поз.</span>
                             </td>
-                            <td>
+                            <td data-label="Сума">
                                 @if($request->total_amount > 0)
                                     <strong>{{ number_format($request->total_amount, 2) }} грн</strong>
                                 @else
                                     <span class="text-muted">Не вказано</span>
                                 @endif
                             </td>
-                            <td>{{ $request->requested_date->format('d.m.Y') }}</td>
-                            <td>{!! $request->status_badge !!}</td>
-                            <td>
+                            <td data-label="Дата потреби">{{ $request->requested_date->format('d.m.Y') }}</td>
+                            <td data-label="Статус">{!! $request->status_badge !!}</td>
+                            <td data-label="Створено">
                                 <div>{{ $request->created_at->format('d.m.Y') }}</div>
                                 <small class="text-muted">{{ $request->created_at->format('H:i') }}</small>
                             </td>
-                            <td>
+                            <td class="stack-actions">
                                 <div class="btn-group" role="group">
                                     <a href="{{ route('purchase-requests.show', $request) }}" 
                                        class="btn btn-sm btn-outline-primary" title="Переглянути">
@@ -242,10 +242,10 @@
             </div>
             <div class="modal-body">
                 <div class="table-responsive">
-                    <table class="table table-sm">
-                        <thead>
+                    <table class="table table-sm table-stack">
+                        <thead class="stack-head">
                             <tr>
-                                <th width="5%">
+                                <th width="5%" data-label="Вибрати всі">
                                     <input type="checkbox" id="selectAllCheckboxIndex" onchange="toggleAllCheckboxesIndex()">
                                 </th>
                                 <th>Позиція</th>
@@ -269,18 +269,6 @@
         </div>
     </div>
 </div>
-
-@push('styles')
-<style>
-.pagination {
-    margin: 0;
-}
-.page-item.active .page-link {
-    background-color: #007bff;
-    border-color: #007bff;
-}
-</style>
-@endpush
 
 @push('scripts')
 <script>
@@ -436,19 +424,19 @@ function renderReceiveRowsIndex(itemsWithResults, tableBody) {
         }
 
         row.innerHTML = `
-            <td>
+            <td data-label="Вибрати">
                 <input type="checkbox" class="item-checkbox-index" data-item-id="${itemData.id}" checked>
             </td>
-            <td>
+            <td class="stack-title">
                 <strong>${itemData.item_name}</strong>
             </td>
-            <td>
+            <td data-label="Замовлено">
                 <span class="badge bg-info">${itemData.quantity} ${itemData.unit}</span>
             </td>
-            <td>
+            <td data-label="Факт (шт)">
                 <input type="number" class="form-control form-control-sm receive-quantity" value="${itemData.quantity}" min="1" data-item-id="${itemData.id}">
             </td>
-            <td>
+            <td class="stack-full" data-label="Склад">
                 ${warehouseHTML}
             </td>
         `;

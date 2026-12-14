@@ -68,7 +68,7 @@
     <div class="card-body p-0">
         @if($movements->count() > 0)
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-0 table-stack">
                     <thead class="table-light">
                         <tr>
                             <th>Дата операції</th>
@@ -84,18 +84,18 @@
                     <tbody>
                         @foreach($movements as $movement)
                         <tr>
-                            <td>
+                            <td data-label="Дата операції">
                                 <div>{{ $movement->operation_date->format('d.m.Y') }}</div>
                                 <small class="text-muted">{{ $movement->created_at->format('H:i') }}</small>
                             </td>
-                            <td>
+                            <td class="stack-title">
                                 <div>
                                     <strong>{{ $movement->inventoryItem->equipment_type }}</strong>
                                     <br><small class="text-muted">{{ $movement->inventoryItem->inventory_number }}</small>
                                 </div>
                             </td>
-                            <td>{!! $movement->type_badge !!}</td>
-                            <td>
+                            <td data-label="Тип операції">{!! $movement->type_badge !!}</td>
+                            <td data-label="Кількість">
                                 @if($movement->type === 'receipt' || ($movement->type === 'inventory' && $movement->quantity > 0))
                                     <span class="text-success fw-bold">+{{ abs($movement->quantity) }}</span>
                                 @elseif($movement->type === 'transfer')
@@ -105,23 +105,23 @@
                                 @endif
                                 <small class="text-muted d-block">{{ $movement->inventoryItem->unit }}</small>
                             </td>
-                            <td>
+                            <td data-label="Залишок після">
                                 <span class="badge bg-info">{{ $movement->balance_after }} {{ $movement->inventoryItem->unit }}</span>
                             </td>
-                            <td>
+                            <td data-label="Користувач">
                                 <div>{{ $movement->user->name }}</div>
                                 @if($movement->issuedToUser)
                                     <small class="text-muted">Видано: {{ $movement->issuedToUser->name }}</small>
                                 @endif
                             </td>
-                            <td>
+                            <td data-label="Документ">
                                 @if($movement->document_number)
                                     <code>{{ $movement->document_number }}</code>
                                 @else
                                     <span class="text-muted">-</span>
                                 @endif
                             </td>
-                            <td>
+                            <td class="stack-full" data-label="Примітка">
                                 @if($movement->note)
                                     <span class="text-truncate d-inline-block" style="max-width: 200px;" title="{{ $movement->note }}">
                                         {{ $movement->note }}
@@ -215,15 +215,4 @@
 </div>
 @endif
 
-@push('styles')
-<style>
-.pagination {
-    margin: 0;
-}
-.page-item.active .page-link {
-    background-color: #007bff;
-    border-color: #007bff;
-}
-</style>
-@endpush
 @endsection

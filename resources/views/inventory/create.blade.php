@@ -68,7 +68,7 @@
                     </div>
                     <div class="card-body p-0">
                         <div class="table-responsive">
-                            <table class="table table-hover mb-0" id="itemsTable">
+                            <table class="table table-hover mb-0 table-stack stack-form" id="itemsTable">
                                 <thead class="table-light">
                                     <tr>
                                         <th width="5%">#</th>
@@ -172,8 +172,8 @@ function addItemRow(templateData = null) {
     row.dataset.index = itemCounter;
     
     row.innerHTML = `
-        <td class="text-center">${itemCounter + 1}</td>
-        <td>
+        <td class="text-center stack-hide">${itemCounter + 1}</td>
+        <td class="stack-full" data-label="Тип обладнання *">
             <input type="text" name="items[${itemCounter}][equipment_type]"
                    class="form-control form-control-sm"
                    value="${templateData?.equipment_type || ''}"
@@ -194,7 +194,7 @@ function addItemRow(templateData = null) {
                 <option value="Проектор">
             </datalist>
         </td>
-        <td>
+        <td class="stack-half" data-label="Бренд">
             <input type="text" name="items[${itemCounter}][brand]"
                    class="form-control form-control-sm"
                    value="${templateData?.brand || ''}"
@@ -211,31 +211,31 @@ function addItemRow(templateData = null) {
                 <option value="LG">
             </datalist>
         </td>
-        <td>
+        <td class="stack-half" data-label="Модель">
             <input type="text" name="items[${itemCounter}][model]"
                    class="form-control form-control-sm"
                    value="${templateData?.model || ''}"
                    placeholder="Model">
         </td>
-        <td>
+        <td class="stack-half" data-label="Серійний номер">
             <input type="text" name="items[${itemCounter}][serial_number]"
                    class="form-control form-control-sm"
                    placeholder="S/N">
         </td>
-        <td>
+        <td class="stack-half" data-label="Категорія">
             <select name="items[${itemCounter}][category]"
                     class="form-select form-select-sm" data-categories-select>
             </select>
         </td>
-        <td>
+        <td class="stack-full" data-label="Інвентарний номер *">
             <input type="text" name="items[${itemCounter}][inventory_number]"
                    class="form-control form-control-sm"
                    placeholder="INV-00${itemCounter + 1}">
         </td>
-        <td class="text-center">
+        <td class="text-center stack-actions">
             <button type="button" class="btn btn-sm btn-outline-danger" 
                     onclick="removeItemRow(this)" title="Видалити">
-                <i class="bi bi-trash"></i>
+                <i class="bi bi-trash"></i><span class="d-md-none"> Видалити</span>
             </button>
         </td>
     `;
@@ -357,7 +357,7 @@ function showEmptyState() {
 
 function hideEmptyState() {
     document.getElementById('emptyState').style.display = 'none';
-    document.getElementById('itemsTable').style.display = 'table';
+    document.getElementById('itemsTable').style.display = '';
 }
 
 // Ініціалізація

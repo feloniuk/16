@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -36,6 +37,7 @@ class RoomInventory extends Model
         'is_priority',
         'balance_code',
         'notes',
+        'archived_at',
     ];
 
     protected $casts = [
@@ -45,6 +47,7 @@ class RoomInventory extends Model
         'price' => 'decimal:2',
         'is_priority' => 'boolean',
         'created_at' => 'datetime',
+        'archived_at' => 'datetime',
     ];
 
     // Автоматично встановлювати created_at при створенні
@@ -104,6 +107,21 @@ class RoomInventory extends Model
     public function scopeActive($query)
     {
         return $query->whereNotNull('inventory_number');
+    }
+
+    public function scopeNotArchived(Builder $query): Builder
+    {
+        return $query->whereNull('archived_at');
+    }
+
+    public function scopeArchived(Builder $query): Builder
+    {
+        return $query->whereNotNull('archived_at');
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
     }
 
     public function scopeLowStock($query)

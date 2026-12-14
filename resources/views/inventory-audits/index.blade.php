@@ -22,7 +22,7 @@
     <div class="card-body p-0">
         @if($audits->count() > 0)
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-0 table-stack">
                     <thead class="table-light">
                         <tr>
                             <th>Обхід</th>
@@ -37,11 +37,11 @@
                     <tbody>
                         @foreach($audits as $audit)
                         <tr>
-                            <td><strong>#{{ $audit->id }}</strong> {{ $audit->title }}</td>
-                            <td>{{ $audit->user?->name }}</td>
-                            <td><span class="badge bg-info">{{ $audit->rooms_count }}</span></td>
-                            <td><span class="badge bg-secondary">{{ $audit->items_count }}</span></td>
-                            <td>
+                            <td class="stack-title"><strong>#{{ $audit->id }}</strong> {{ $audit->title }}</td>
+                            <td data-label="Хто проводив">{{ $audit->user?->name }}</td>
+                            <td data-label="Кабінетів"><span class="badge bg-info">{{ $audit->rooms_count }}</span></td>
+                            <td data-label="Позицій"><span class="badge bg-secondary">{{ $audit->items_count }}</span></td>
+                            <td data-label="Статус">
                                 @if($audit->isApplied())
                                     <span class="badge bg-success">Застосовано</span>
                                     <br><small class="text-muted">{{ $audit->applied_at?->format('d.m.Y H:i') }}</small>
@@ -49,8 +49,8 @@
                                     <span class="badge bg-warning">Чернетка</span>
                                 @endif
                             </td>
-                            <td>{{ $audit->created_at->format('d.m.Y H:i') }}</td>
-                            <td>
+                            <td data-label="Створено">{{ $audit->created_at->format('d.m.Y H:i') }}</td>
+                            <td class="stack-actions">
                                 <div class="d-flex gap-1">
                                     @if($audit->isApplied())
                                         <a href="{{ route('inventory-audits.review', $audit) }}" class="btn btn-sm btn-outline-primary">

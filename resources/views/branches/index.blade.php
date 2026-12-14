@@ -1,142 +1,72 @@
 @extends('layouts.app')
 
-@section('title', 'Управління філіями')
+@section('title', 'Філії')
 
 @section('content')
-<div class="row mb-4">
-    <div class="col">
-        <div class="d-flex justify-content-between align-items-center">
-            <h2>Філії</h2>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addBranchModal">
-                <i class="bi bi-plus"></i> Додати філію
-            </button>
-        </div>
-    </div>
-</div>
+@php
+    $isAdmin = Auth::user()->role === 'admin';
+@endphp
 
-<div class="row g-4">
-    @foreach($branches as $branch)
-    <div class="col-lg-6">
-        <div class="stats-card p-4">
-            <div class="d-flex justify-content-between align-items-start mb-3">
-                <div>
-                    <h5 class="mb-1">{{ $branch->name }}</h5>
-                    <span class="badge {{ $branch->is_active ? 'bg-success' : 'bg-secondary' }}">
-                        {{ $branch->is_active ? 'Активна' : 'Неактивна' }}
-                    </span>
-                </div>
-                <div class="dropdown">
-                    <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" 
-                            data-bs-toggle="dropdown">
-                        <i class="bi bi-three-dots"></i>
-                    </button>
-                    <ul class="dropdown-menu">
-                        <li>
-                            <a class="dropdown-item" href="{{ route('branches.show', $branch) }}">
-                                <i class="bi bi-eye"></i> Просмотр
+<div class="flex flex-col gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-semibold text-gray-900">Філії</h2>
+        @if($isAdmin)
+            <a href="{{ route('branches.create') }}" class="inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
+                <i class="bi bi-plus"></i>
+                Додати філію
+            </a>
+        @endif
+    </div>
+
+    @if($branches->isEmpty())
+        <div class="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-500 shadow-sm">Філій ще не додано</div>
+    @else
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            @foreach($branches as $branch)
+                <div class="flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h3 class="break-words font-medium text-gray-900">{{ $branch->name }}</h3>
+                            <div class="mt-1 flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium {{ $branch->is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600' }}">
+                                    {{ $branch->is_active ? 'Активна' : 'Неактивна' }}
+                                </span>
+                                @if($branch->id === $warehouseBranchId)
+                                    <span class="inline-flex items-center rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800">Склад</span>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <a href="{{ route('branches.show', $branch) }}" class="inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                                <i class="bi bi-eye"></i>
+                                Перегляд
                             </a>
-                        </li>
-                        <li>
-                            <button class="dropdown-item" onclick="editBranch({{ $branch->id }}, '{{ $branch->name }}', {{ $branch->is_active ? 'true' : 'false' }})">
-                                <i class="bi bi-pencil"></i> Редагувати
-                            </button>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-            
-            <div class="row g-3">
-                <div class="col-4">
-                    <div class="text-center">
-                        <h4 class="text-primary mb-1">{{ $branch->repair_requests_count }}</h4>
-                        <small class="text-muted">Заявки</small>
+                            @if($isAdmin)
+                                <a href="{{ route('branches.edit', $branch) }}" class="inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                                    <i class="bi bi-pencil"></i>
+                                    Редагувати
+                                </a>
+                            @endif
+                        </div>
                     </div>
-                </div>
-                <div class="col-4">
-                    <div class="text-center">
-                        <h4 class="text-warning mb-1">{{ $branch->cartridge_replacements_count }}</h4>
-                        <small class="text-muted">Картриджі</small>
-                    </div>
-                </div>
-                <div class="col-4">
-                    <div class="text-center">
-                        <h4 class="text-info mb-1">{{ $branch->inventory_count }}</h4>
-                        <small class="text-muted">Інвентар</small>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    @endforeach
-</div>
 
-<!-- Add Branch Modal -->
-<div class="modal fade" id="addBranchModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form method="POST" action="{{ route('branches.store') }}">
-                @csrf
-                <div class="modal-header">
-                    <h5 class="modal-title">Додати філію</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="name" class="form-label">Назва філії</label>
-                        <input type="text" class="form-control" id="name" name="name" required>
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="min-w-0">
+                            <div class="text-xl font-semibold text-blue-600">{{ $branch->repair_requests_count }}</div>
+                            <div class="break-words text-xs text-gray-600">Заявки</div>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xl font-semibold text-yellow-600">{{ $branch->cartridge_replacements_count }}</div>
+                            <div class="break-words text-xs text-gray-600">Картриджі</div>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xl font-semibold text-cyan-600">{{ $branch->inventory_count }}</div>
+                            <div class="break-words text-xs text-gray-600">Інвентар</div>
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Скасувати</button>
-                    <button type="submit" class="btn btn-primary">Створити</button>
-                </div>
-            </form>
+            @endforeach
         </div>
-    </div>
-</div>
-
-<!-- Edit Branch Modal -->
-<div class="modal fade" id="editBranchModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form method="POST" id="editBranchForm">
-                @csrf
-                @method('PATCH')
-                <div class="modal-header">
-                    <h5 class="modal-title">Редагувати філію</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="edit_name" class="form-label">Назва філії</label>
-                        <input type="text" class="form-control" id="edit_name" name="name" required>
-                    </div>
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="edit_is_active" name="is_active" value="1">
-                        <label class="form-check-label" for="edit_is_active">
-                            Активна
-                        </label>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Скасувати</button>
-                    <button type="submit" class="btn btn-primary">Зберегти</button>
-                </div>
-            </form>
-        </div>
-    </div>
+    @endif
 </div>
 @endsection
-
-@push('scripts')
-<script>
-function editBranch(id, name, isActive) {
-    document.getElementById('editBranchForm').action = `/branches/${id}`;
-    document.getElementById('edit_name').value = name;
-    document.getElementById('edit_is_active').checked = isActive;
-    
-    const editModal = new bootstrap.Modal(document.getElementById('editBranchModal'));
-    editModal.show();
-}
-</script>
-@endpush

@@ -82,7 +82,7 @@
                     </div>
 
                     <div class="table-responsive">
-                        <table class="table table-bordered" id="itemsTable">
+                        <table class="table table-bordered table-stack stack-form" id="itemsTable">
                             <thead class="table-light">
                                 <tr>
                                     <th width="28%">Назва товару *</th>
@@ -200,7 +200,7 @@ function addItemRow(itemData = null) {
 
     // Створюємо HTML без даних (щоб уникнути проблем з екрануванням)
     row.innerHTML = `
-        <td>
+        <td class="stack-full" data-label="Назва товару *">
             <div class="input-group input-group-sm">
                 <input type="text" name="items[${itemCounter}][item_name]"
                        class="form-control form-control-sm item-name-input"
@@ -210,39 +210,39 @@ function addItemRow(itemData = null) {
                 </button>
             </div>
         </td>
-        <td>
+        <td data-label="Код">
             <input type="text" class="form-control form-control-sm item-code" value="" readonly>
             <input type="hidden" name="items[${itemCounter}][item_code]" class="item-code-hidden" value="">
         </td>
-        <td>
+        <td class="stack-half" data-label="Кількість *">
             <input type="number" name="items[${itemCounter}][quantity]"
                    class="form-control form-control-sm quantity-input"
                    value="1" min="1" required
                    onchange="calculateRowTotal(this)">
         </td>
-        <td>
+        <td class="stack-half" data-label="Одиниця *">
             <input type="text" name="items[${itemCounter}][unit]"
                    class="form-control form-control-sm unit-input"
                    value="шт" required>
         </td>
-        <td>
+        <td class="stack-half" data-label="Очікувана ціна">
             <input type="number" name="items[${itemCounter}][estimated_price]"
                    class="form-control form-control-sm price-input"
                    value="" step="0.01" min="0" placeholder="0.00"
                    onchange="calculateRowTotal(this)">
         </td>
-        <td>
+        <td class="stack-half" data-label="Категорія">
             <select name="items[${itemCounter}][category]" class="form-select form-select-sm category-select">
                 <option value="">Без категорії</option>
                 ${availableCategories.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('')}
             </select>
         </td>
-        <td>
+        <td data-label="Сума">
             <span class="row-total fw-bold">0.00 грн</span>
         </td>
-        <td>
+        <td class="stack-actions">
             <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeItemRow(this)">
-                <i class="bi bi-trash"></i>
+                <i class="bi bi-trash"></i><span class="d-md-none"> Видалити</span>
             </button>
         </td>
     `;

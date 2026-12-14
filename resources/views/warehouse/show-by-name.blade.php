@@ -19,13 +19,27 @@
     <div class="col">
         <div class="d-flex justify-content-between align-items-center">
             <div>
-                <h2>{{ $equipmentType }}</h2>
+                <h2>
+                    {{ $equipmentType }}
+                    @if($isArchived)
+                        <span class="badge bg-secondary"><i class="bi bi-archive"></i> В архіві</span>
+                    @endif
+                </h2>
                 <p class="text-muted mb-0">
                     Загальна кількість: <span class="badge bg-primary fs-6">{{ $totalQuantity }}</span>
                     | Записів в БД: <span class="badge bg-secondary">{{ $items->count() }}</span>
                 </p>
             </div>
             <div>
+                @if($isArchived)
+                <form method="POST" action="{{ route('warehouse.restore-by-name') }}" class="d-inline">
+                    @csrf
+                    <input type="hidden" name="equipment_type" value="{{ $equipmentType }}">
+                    <button type="submit" class="btn btn-success me-2">
+                        <i class="bi bi-arrow-counterclockwise"></i> Відновити з архіву
+                    </button>
+                </form>
+                @else
                 @if($totalQuantity > 0)
                 <button type="button" class="btn btn-info me-2"
                         onclick="showIssueModal('{{ addslashes($equipmentType) }}', {{ $totalQuantity }}, '{{ addslashes($items->first()->unit) }}')">
@@ -36,6 +50,7 @@
                         onclick="showReceiptModal('{{ addslashes($equipmentType) }}')">
                     <i class="bi bi-box-arrow-in-left"></i> Прихід
                 </button>
+                @endif
                 <a href="{{ route('warehouse.index') }}" class="btn btn-outline-secondary">
                     <i class="bi bi-arrow-left"></i> Назад
                 </a>
@@ -54,7 +69,7 @@
 <div class="stats-card">
     <div class="card-body p-0">
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-0 table-stack">
                 <thead class="table-light">
                     <tr>
                         <th>Код (Інв. номер)</th>
@@ -71,25 +86,25 @@
                 <tbody>
                     @foreach($items as $item)
                     <tr class="{{ $item->isLowStock() ? 'table-warning' : '' }}">
-                        <td><code>{{ $item->inventory_number }}</code></td>
-                        <td>{{ $item->category ?? '-' }}</td>
-                        <td>{{ $item->room_number }}</td>
-                        <td>
+                        <td class="stack-title"><code>{{ $item->inventory_number }}</code></td>
+                        <td data-label="Категорія">{{ $item->category ?? '-' }}</td>
+                        <td data-label="Кабінет">{{ $item->room_number }}</td>
+                        <td data-label="Залишок">
                             <span class="badge {{ $item->isLowStock() ? 'bg-warning text-dark' : 'bg-success' }}">
                                 {{ $item->quantity }}
                             </span>
                         </td>
-                        <td>{{ $item->unit }}</td>
-                        <td>{{ $item->min_quantity }}</td>
-                        <td>
+                        <td data-label="Одиниця">{{ $item->unit }}</td>
+                        <td data-label="Мін. к-сть">{{ $item->min_quantity }}</td>
+                        <td data-label="Ціна">
                             @if($item->price)
                                 {{ number_format($item->price, 2) }} грн
                             @else
                                 -
                             @endif
                         </td>
-                        <td>{{ Str::limit($item->notes, 30) }}</td>
-                        <td>
+                        <td data-label="Примітки">{{ Str::limit($item->notes, 30) }}</td>
+                        <td class="stack-actions">
                             <div class="btn-group btn-group-sm" role="group">
                                 <a href="{{ route('warehouse.show', $item) }}"
                                    class="btn btn-outline-primary" title="Переглянути">

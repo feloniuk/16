@@ -312,20 +312,269 @@ class KeyboardService
 
     // === ADMIN PANEL (role-based) KEYBOARDS ===
 
-    public function getAdminPanelMenuKeyboard(): array
+    /**
+     * The work journal and notes buttons are added only for active CRM admins (never for directors).
+     */
+    public function getAdminPanelMenuKeyboard(bool $forCrmAdmin = false): array
+    {
+        $keyboard = [];
+
+        if ($forCrmAdmin) {
+            $keyboard[] = [
+                ['text' => '✍️ Записати роботу', 'callback_data' => 'worklog_new'],
+            ];
+            $keyboard[] = [
+                ['text' => '⏳ Відкриті роботи', 'callback_data' => 'worklog_open'],
+                ['text' => '📓 Журнал за сьогодні', 'callback_data' => 'worklog_today'],
+            ];
+            $keyboard[] = [
+                ['text' => '🗒 Нотатки', 'callback_data' => 'note_menu'],
+            ];
+        }
+
+        $keyboard[] = [
+            ['text' => '📋 Заявки на ремонт', 'callback_data' => 'adminpanel_repairs'],
+        ];
+        $keyboard[] = [
+            ['text' => '🖨️ Історія картриджів', 'callback_data' => 'adminpanel_cartridges'],
+        ];
+        $keyboard[] = [
+            ['text' => '📈 Статистика', 'callback_data' => 'adminpanel_stats'],
+        ];
+        $keyboard[] = [
+            ['text' => '🏠 Головне меню', 'callback_data' => 'main_menu'],
+        ];
+
+        return $this->createInlineKeyboard($keyboard);
+    }
+
+    // === WORK JOURNAL KEYBOARDS (CRM admins only) ===
+
+    public function getWorkLogStatusChoiceKeyboard(): array
     {
         return $this->createInlineKeyboard([
             [
-                ['text' => '📋 Заявки на ремонт', 'callback_data' => 'adminpanel_repairs'],
+                ['text' => '⏳ Роблю', 'callback_data' => 'worklog_start:doing'],
+                ['text' => '✅ Зробив', 'callback_data' => 'worklog_start:done'],
             ],
             [
-                ['text' => '🖨️ Історія картриджів', 'callback_data' => 'adminpanel_cartridges'],
+                ['text' => '◀️ Панель', 'callback_data' => 'adminpanel_menu'],
+            ],
+        ]);
+    }
+
+    public function getWorkLogEntryKeyboard(\App\Models\WorkLog $log, bool $isAuthor): array
+    {
+        $keyboard = [];
+
+        if ($isAuthor) {
+            $keyboard[] = [
+                ['text' => '📍 Філіал/кабінет', 'callback_data' => "worklog_place:{$log->id}"],
+                ['text' => '💬 Примітка', 'callback_data' => "worklog_note:{$log->id}"],
+            ];
+        }
+
+        if ($log->isInProgress()) {
+            $keyboard[] = [
+                ['text' => '✅ Завершити', 'callback_data' => "worklog_complete:{$log->id}"],
+            ];
+        }
+
+        $keyboard[] = [
+            ['text' => '✍️ Ще запис', 'callback_data' => 'worklog_new'],
+            ['text' => '⏳ Відкриті', 'callback_data' => 'worklog_open'],
+        ];
+        $keyboard[] = [
+            ['text' => '◀️ Панель', 'callback_data' => 'adminpanel_menu'],
+        ];
+
+        return $this->createInlineKeyboard($keyboard);
+    }
+
+    public function getWorkLogBranchesKeyboard(int $logId, Collection $branches): array
+    {
+        $keyboard = [];
+
+        foreach ($branches as $branch) {
+            $keyboard[] = [
+                ['text' => $this->truncateText($branch->name, 30), 'callback_data' => "worklog_branch:{$logId}:{$branch->id}"],
+            ];
+        }
+
+        $keyboard[] = [
+            ['text' => '◀️ Назад до запису', 'callback_data' => "worklog_view:{$logId}"],
+        ];
+
+        return $this->createInlineKeyboard($keyboard);
+    }
+
+    public function getWorkLogSkipRoomKeyboard(int $logId): array
+    {
+        return $this->createInlineKeyboard([
+            [
+                ['text' => '⏭️ Без кабінету', 'callback_data' => "worklog_view:{$logId}"],
+            ],
+        ]);
+    }
+
+    public function getWorkLogSkipInputKeyboard(int $logId): array
+    {
+        return $this->createInlineKeyboard([
+            [
+                ['text' => '❌ Скасувати', 'callback_data' => "worklog_view:{$logId}"],
+            ],
+        ]);
+    }
+
+    /**
+     * @param  iterable<\App\Models\WorkLog>  $logs
+     */
+    public function getOpenWorkLogsKeyboard(iterable $logs): array
+    {
+        $keyboard = [];
+
+        foreach ($logs as $log) {
+            $keyboard[] = [
+                [
+                    'text' => $this->truncateText("✅ Завершити #{$log->id}: ".preg_replace('/\s+/u', ' ', $log->description), 45),
+                    'callback_data' => "worklog_complete:{$log->id}:list",
+                ],
+            ];
+        }
+
+        $keyboard[] = [
+            ['text' => '✍️ Записати роботу', 'callback_data' => 'worklog_new'],
+            ['text' => '🔄 Оновити', 'callback_data' => 'worklog_open'],
+        ];
+        $keyboard[] = [
+            ['text' => '◀️ Панель', 'callback_data' => 'adminpanel_menu'],
+        ];
+
+        return $this->createInlineKeyboard($keyboard);
+    }
+
+    public function getWorkJournalBackKeyboard(): array
+    {
+        return $this->createInlineKeyboard([
+            [
+                ['text' => '✍️ Записати роботу', 'callback_data' => 'worklog_new'],
+                ['text' => '⏳ Відкриті', 'callback_data' => 'worklog_open'],
             ],
             [
-                ['text' => '📈 Статистика', 'callback_data' => 'adminpanel_stats'],
+                ['text' => '◀️ Панель', 'callback_data' => 'adminpanel_menu'],
+            ],
+        ]);
+    }
+
+    // === NOTES KEYBOARDS (CRM admins only) ===
+
+    public function getNotesMenuKeyboard(): array
+    {
+        return $this->createInlineKeyboard([
+            [
+                ['text' => '➕ Нова нотатка', 'callback_data' => 'note_new'],
             ],
             [
-                ['text' => '🏠 Головне меню', 'callback_data' => 'main_menu'],
+                ['text' => '👤 Мої особисті', 'callback_data' => 'note_list:personal:1'],
+                ['text' => '👥 Спільні', 'callback_data' => 'note_list:shared:1'],
+            ],
+            [
+                ['text' => '◀️ Панель', 'callback_data' => 'adminpanel_menu'],
+            ],
+        ]);
+    }
+
+    public function getNoteVisibilityChoiceKeyboard(): array
+    {
+        return $this->createInlineKeyboard([
+            [
+                ['text' => '🔒 Особиста', 'callback_data' => 'note_start:personal'],
+                ['text' => '👥 Спільна', 'callback_data' => 'note_start:shared'],
+            ],
+            [
+                ['text' => '◀️ Нотатки', 'callback_data' => 'note_menu'],
+            ],
+        ]);
+    }
+
+    public function getNoteSavedKeyboard(int $noteId): array
+    {
+        return $this->createInlineKeyboard([
+            [
+                ['text' => '👁 Відкрити', 'callback_data' => "note_view:{$noteId}"],
+                ['text' => '➕ Ще нотатка', 'callback_data' => 'note_new'],
+            ],
+            [
+                ['text' => '🗒 Нотатки', 'callback_data' => 'note_menu'],
+            ],
+        ]);
+    }
+
+    /**
+     * @param  iterable<\App\Models\AdminNote>  $notes
+     */
+    public function getNotesListKeyboard(iterable $notes, string $scope, int $page, int $lastPage): array
+    {
+        $keyboard = [];
+        $number = ($page - 1) * 5;
+
+        foreach ($notes as $note) {
+            $number++;
+            $keyboard[] = [
+                [
+                    'text' => $this->truncateText("{$number}. ".preg_replace('/\s+/u', ' ', $note->body), 40),
+                    'callback_data' => "note_view:{$note->id}",
+                ],
+            ];
+        }
+
+        $pager = [];
+        if ($page > 1) {
+            $pager[] = ['text' => '◀️', 'callback_data' => "note_list:{$scope}:".($page - 1)];
+        }
+        if ($page < $lastPage) {
+            $pager[] = ['text' => '▶️', 'callback_data' => "note_list:{$scope}:".($page + 1)];
+        }
+        if ($pager !== []) {
+            $keyboard[] = $pager;
+        }
+
+        $keyboard[] = [
+            ['text' => '➕ Нова нотатка', 'callback_data' => 'note_new'],
+            ['text' => '◀️ Нотатки', 'callback_data' => 'note_menu'],
+        ];
+
+        return $this->createInlineKeyboard($keyboard);
+    }
+
+    public function getNoteViewKeyboard(\App\Models\AdminNote $note, bool $isAuthor): array
+    {
+        $keyboard = [];
+
+        if ($isAuthor) {
+            $keyboard[] = [
+                [
+                    'text' => $note->isShared() ? '🔒 Зробити особистою' : '👥 Зробити спільною',
+                    'callback_data' => "note_toggle:{$note->id}",
+                ],
+                ['text' => '🗑 Видалити', 'callback_data' => "note_delete:{$note->id}"],
+            ];
+        }
+
+        $keyboard[] = [
+            ['text' => '◀️ До списку', 'callback_data' => "note_list:{$note->visibility}:1"],
+            ['text' => '🗒 Нотатки', 'callback_data' => 'note_menu'],
+        ];
+
+        return $this->createInlineKeyboard($keyboard);
+    }
+
+    public function getNoteDeleteConfirmKeyboard(int $noteId): array
+    {
+        return $this->createInlineKeyboard([
+            [
+                ['text' => '✅ Так, видалити', 'callback_data' => "note_delete_yes:{$noteId}"],
+                ['text' => '❌ Скасування', 'callback_data' => "note_view:{$noteId}"],
             ],
         ]);
     }

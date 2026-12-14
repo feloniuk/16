@@ -1,3 +1,593 @@
 @tailwind base;
 @tailwind components;
+
+/*
+ * Mobile overflow safety net.
+ *
+ * Hard requirement: on phones (360px, must survive 320px) the page body never
+ * scrolls sideways and nothing sticks out past the screen edge. Wide content
+ * must either fit or scroll inside its own container (.table-responsive).
+ * These rules sit before the utilities layer on purpose so Tailwind utility
+ * classes still win over them. Bootstrap (CDN) is loaded before this file, so
+ * equal-specificity selectors here override it.
+ */
+
+/* Long unbroken strings (inventory numbers, e-mails, URLs, @usernames) wrap
+   instead of pushing their container wider. `break-word` does not change
+   min-content sizes, so table columns keep their natural layout. */
+body {
+    overflow-wrap: break-word;
+}
+
+main img,
+main video,
+main canvas,
+main svg,
+main iframe,
+main embed,
+main object {
+    max-width: 100%;
+}
+
+main pre,
+main code {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* Flex children default to `min-width: auto`, which lets one long word blow
+   the whole row past the viewport. */
+main .flex-grow-1,
+main .flex-fill,
+main .col,
+main [class*='col-'],
+main .card,
+main .card-body,
+main .stats-card,
+main .list-group-item,
+main .alert,
+main .input-group > .form-control,
+main .input-group > .form-select {
+    min-width: 0;
+}
+
+main .card,
+main .stats-card,
+main .alert,
+main .list-group-item,
+.modal-content {
+    max-width: 100%;
+}
+
+main .form-control,
+main .form-select,
+main select,
+main textarea,
+main input:not([type='checkbox']):not([type='radio']) {
+    max-width: 100%;
+}
+
+main .pagination,
+main .nav-tabs,
+main .nav-pills,
+main .breadcrumb {
+    flex-wrap: wrap;
+}
+
+/* Any horizontally scrollable table region scrolls smoothly inside itself. */
+.table-responsive {
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+}
+
+@media (max-width: 767.98px) {
+    /* Heading + action buttons rows, filter rows, pagination bars: wrap onto
+       the next line instead of squeezing or overflowing. */
+    main .d-flex.justify-content-between,
+    main .d-flex.justify-content-end,
+    main .d-flex.justify-content-center,
+    main .d-flex.align-items-center,
+    main .d-flex.gap-1,
+    main .d-flex.gap-2,
+    main .d-flex.gap-3,
+    main .card-header.d-flex,
+    main .btn-toolbar,
+    .modal-footer {
+        flex-wrap: wrap;
+    }
+
+    /* "Title block + small menu button" rows stay on one line; the title
+       block shrinks and wraps its own text instead. */
+    main .d-flex.justify-content-between.align-items-start,
+    main .d-flex.flex-nowrap,
+    main .table .d-flex {
+        flex-wrap: nowrap;
+    }
+
+    main .d-flex.justify-content-between.align-items-start > .dropdown,
+    main .d-flex.justify-content-between.align-items-start > .btn,
+    main .d-flex.justify-content-between.align-items-start > .btn-group,
+    main .d-flex.justify-content-between.align-items-start > .badge {
+        flex-shrink: 0;
+    }
+
+    main .d-flex.justify-content-between {
+        row-gap: 0.5rem;
+        column-gap: 0.5rem;
+    }
+
+    main .d-flex > h1,
+    main .d-flex > h2,
+    main .d-flex > h3,
+    main .d-flex > h4,
+    main .d-flex > h5,
+    main .d-flex > h6,
+    main .d-flex > div,
+    main .d-flex > form,
+    main .d-flex > p,
+    main .d-flex > span {
+        min-width: 0;
+    }
+
+    /* iOS Safari zooms the page in when a focused field's font is under 16px,
+       leaving the page panned sideways afterwards. */
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
+    /* Tables keep whole words in their cells: a table that cannot fit scrolls
+       sideways inside its own .table-responsive wrapper, never the page.
+       Wide tables should use .table-stack (below) instead of scrolling. */
+    main .table code {
+        white-space: normal;
+        word-break: normal;
+    }
+
+    main .badge {
+        white-space: normal;
+        text-align: start;
+        max-width: 100%;
+    }
+
+    /*
+     * Stacked rows: `.table-stack` on a <table> turns every row into a card
+     * on phones, so no column is off-screen and nothing scrolls sideways.
+     * Desktop (>=768px) rendering is untouched.
+     *
+     *   <td data-label="Статус">   label on the left, value on the right
+     *   <td> (no data-label)       full-width value (also colspan/empty rows)
+     *   .stack-title               primary cell: first, bold, no label
+     *   .stack-full                label above the value (long texts)
+     *   .stack-actions             buttons: last, wrapped row, no label
+     *   .stack-hide                hidden in card form (any element inside)
+     *   <thead class="stack-head"> keeps the header as one card showing only
+     *                              its <th data-label> cells ("select all")
+     *   .stack-form (on the table) editable rows: 44px inputs/buttons, cells
+     *                              may sit two per line with .stack-half
+     *                              (label above), <tfoot> totals on one line
+     *
+     * Automatic (resources/js/stack-tables.js): a label too long for the
+     * label column gets .stack-label-long (= label above the value) and a
+     * labelled cell without content gets .stack-empty (hidden), so desktop
+     * headers and empty values need no per-view work.
+     *
+     * Cells hidden on phones with Bootstrap's `d-none d-*-table-cell` are
+     * shown again in card form - there is room for them now.
+     */
+    main .table-stack,
+    main .table-stack > tbody,
+    main .table-stack > tfoot {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    main .table-stack {
+        border: 0;
+        margin-bottom: 0;
+    }
+
+    /* Hidden visually, kept for screen readers. */
+    main .table-stack > thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    main .table-stack > thead.stack-head {
+        position: static;
+        display: block;
+        width: auto;
+        height: auto;
+        margin: 0;
+        overflow: visible;
+        clip: auto;
+        white-space: normal;
+    }
+
+    main .table-stack > thead.stack-head > tr > th:not([data-label]) {
+        display: none;
+    }
+
+    main .table-stack > * > tr {
+        display: flex;
+        flex-direction: column;
+        margin: 0 0 0.625rem;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid #dee2e6;
+        border-radius: 0.5rem;
+    }
+
+    /* Rows tinted with a Tailwind bg-* utility keep their own colour. */
+    main .table-stack > * > tr:not([class*='bg-']) {
+        background-color: var(--bs-table-bg, #fff);
+    }
+
+    main .card-body.p-0 > .table-responsive > .table-stack,
+    main .card-body.p-0 > .table-stack {
+        padding: 0.625rem 0.625rem 0;
+    }
+
+    main .table-stack > * > tr > td,
+    main .table-stack > * > tr > th {
+        display: flow-root;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        padding: 0.25rem 0;
+        border: 0;
+        background-color: transparent;
+        box-shadow: none;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        font-size: 0.875rem;
+    }
+
+    /* A fixed-height scroll box around a table (sticky header on desktop)
+       would trap the cards in a small window on a phone. */
+    main .table-responsive:has(> .table-stack) {
+        max-height: none !important;
+        overflow: visible !important;
+    }
+
+    main .table-stack > * > tr > [data-label] > .btn-link {
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+    }
+
+    main .table-stack > * > tr > td.d-none,
+    main .table-stack > * > tr > th.d-none {
+        display: flow-root !important;
+    }
+
+    main .table-stack > * > tr > td[class*='table-'] {
+        background-color: var(--bs-table-bg);
+    }
+
+    main .table-stack td .text-nowrap,
+    main .table-stack td .text-truncate,
+    main .table-stack td.text-nowrap,
+    main .table-stack td.text-truncate {
+        white-space: normal !important;
+    }
+
+    main .table-stack td .text-truncate {
+        max-width: none !important;
+    }
+
+    /* !important: Bootstrap's own spacing utilities (px-4, py-3 ...) on a
+       cell are !important and would otherwise shift the value under the
+       label. */
+    main .table-stack > * > tr > [data-label] {
+        padding: 0.25rem 0 0.25rem 7rem !important;
+        text-align: start !important;
+    }
+
+    main .table-stack > * > tr > [data-label] .d-flex {
+        justify-content: flex-start !important;
+    }
+
+    main .table-stack > * > tr > [data-label]::before {
+        content: attr(data-label);
+        float: left;
+        width: 6.5rem;
+        margin-left: -7rem;
+        color: #6b7280;
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.3125rem;
+        overflow-wrap: break-word;
+    }
+
+    main .table-stack > * > tr > .stack-full[data-label],
+    main .table-stack > * > tr > .stack-half[data-label],
+    main .table-stack > * > tr > .stack-label-long[data-label] {
+        padding-left: 0 !important;
+    }
+
+    main .table-stack > * > tr > .stack-full[data-label]::before,
+    main .table-stack > * > tr > .stack-half[data-label]::before,
+    main .table-stack > * > tr > .stack-label-long[data-label]::before {
+        float: none;
+        display: block;
+        width: auto;
+        margin-left: 0;
+    }
+
+    /* A labelled cell with no value would show a bare label: hide the line.
+       `:empty` does not match whitespace-only cells, those get .stack-empty
+       from resources/js/stack-tables.js. */
+    main .table-stack > * > tr > td[data-label]:empty,
+    main .table-stack > * > tr > td[data-label].stack-empty {
+        display: none !important;
+    }
+
+    main .table-stack > * > tr > td.stack-title {
+        order: -1;
+        padding: 0.25rem 0 !important;
+        font-size: 0.9375rem;
+        font-weight: 600;
+    }
+
+    main .table-stack > * > tr > td.stack-title small,
+    main .table-stack > * > tr > td.stack-title .small,
+    main .table-stack > * > tr > td.stack-title .text-muted {
+        font-weight: 400;
+    }
+
+    main .table-stack > * > tr > td.stack-title::before,
+    main .table-stack > * > tr > td.stack-actions::before {
+        content: none;
+    }
+
+    main .table-stack > * > tr > td.stack-actions {
+        order: 99;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.375rem;
+        padding: 0.5rem 0 0.125rem !important;
+        border-top: 1px solid #e5e7eb;
+    }
+
+    main .table-stack > * > tr > td.stack-actions:empty {
+        display: none;
+    }
+
+    main .table-stack td.stack-actions .btn-group,
+    main .table-stack td.stack-actions .d-flex,
+    main .table-stack td.stack-actions .flex {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-start !important;
+        gap: 0.5rem;
+        max-width: 100%;
+    }
+
+    main .table-stack td.stack-actions .btn-group > .btn,
+    main .table-stack td.stack-actions .btn-group > form > .btn {
+        flex: 0 0 auto;
+        margin-left: 0;
+        border-radius: 0.375rem !important;
+    }
+
+    main .table-stack td.stack-actions .btn,
+    main .table-stack td.stack-actions a {
+        margin: 0 !important;
+    }
+
+    main .table-stack td.stack-actions .btn {
+        min-width: 2.25rem;
+        min-height: 2.25rem;
+        padding: 0.375rem 0.625rem;
+        font-size: 0.8125rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.25rem;
+    }
+
+    main .table-stack td.stack-actions form {
+        display: inline-flex;
+        margin: 0;
+    }
+
+    /* Fields inside cards: comfortable touch targets. */
+    main .table-stack td input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+    main .table-stack td select,
+    main .table-stack td textarea {
+        min-height: 2.75rem;
+    }
+
+    /* Editable item tables (`.table-stack.stack-form`): one card per item
+       with full-width fields; .stack-half puts two short fields on a line. */
+    main .table-stack.stack-form > tbody > tr {
+        flex-flow: row wrap;
+        column-gap: 0.5rem;
+        padding: 0.625rem 0.75rem;
+    }
+
+    main .table-stack.stack-form > tbody > tr > td {
+        flex: 0 0 100%;
+    }
+
+    main .table-stack.stack-form > tbody > tr > td.stack-half {
+        flex: 0 0 calc(50% - 0.25rem);
+    }
+
+    main .table-stack.stack-form td > .form-control,
+    main .table-stack.stack-form td > .form-select,
+    main .table-stack.stack-form td > .input-group {
+        width: 100%;
+    }
+
+    main .table-stack.stack-form td > .input-group {
+        flex-wrap: nowrap;
+    }
+
+    main .table-stack.stack-form td .btn {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+    }
+
+    main .table-stack.stack-form td.stack-actions .btn {
+        font-size: 0.875rem;
+    }
+
+    main .table-stack.stack-form input[type='checkbox'] {
+        width: 1.75rem;
+        height: 1.75rem;
+        margin: 0.5rem 0;
+        vertical-align: middle;
+    }
+
+    main .table-stack.stack-form > tfoot > tr {
+        flex-flow: row wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        column-gap: 0.75rem;
+    }
+
+    main .table-stack.stack-form > tfoot > tr > th {
+        flex: 0 1 auto;
+        font-size: 1rem;
+        text-align: start !important;
+    }
+
+    main .table-stack.stack-form > tfoot > tr > th:empty {
+        display: none;
+    }
+
+    main .table-stack .stack-hide,
+    main .table-stack > * > tr > td.stack-hide,
+    main .table-stack > * > tr > th.stack-hide {
+        display: none !important;
+    }
+
+    /* Bootstrap heading classes (.h1-.h4) are sized for desktop; scale them
+       down on phones. Bare h1-h4 elements are already reset by Preflight. */
+    main .h1 {
+        font-size: 1.375rem;
+    }
+
+    main .h2 {
+        font-size: 1.25rem;
+    }
+
+    main .h3 {
+        font-size: 1.125rem;
+    }
+
+    main .h4 {
+        font-size: 1.0625rem;
+    }
+
+    /* "Title + action buttons" rows: the title takes its own line and the
+       buttons flow below it with even spacing instead of being squeezed into
+       a narrow column next to the title. */
+    main .d-flex.justify-content-between > h1,
+    main .d-flex.justify-content-between > h2 {
+        flex: 1 1 100%;
+        margin-bottom: 0;
+    }
+
+    main .d-flex.justify-content-between > div:not(.btn-group):not(.dropdown):not(.input-group):has(> .btn),
+    main .d-flex.justify-content-between > div:not(.btn-group):not(.dropdown):not(.input-group):has(> .btn-group) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    main .d-flex.justify-content-between > div:has(> .btn) > .me-1,
+    main .d-flex.justify-content-between > div:has(> .btn) > .me-2,
+    main .d-flex.justify-content-between > div:has(> .btn) > .me-3,
+    main .d-flex.justify-content-between > div:has(> .btn) > .ms-1,
+    main .d-flex.justify-content-between > div:has(> .btn) > .ms-2,
+    main .d-flex.justify-content-between > div:has(> .btn) > .ms-3 {
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
+
+    /* Button groups outside tables may wrap; their buttons keep natural size. */
+    main .btn-group {
+        flex-wrap: wrap;
+        max-width: 100%;
+    }
+
+    main td .btn-group {
+        flex-wrap: nowrap;
+    }
+
+    main .btn {
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    /* Bootstrap rows with large gutters have negative margins wider than the
+       16px page padding. */
+    main .row {
+        --bs-gutter-x: 1rem;
+    }
+
+    main .row.g-0,
+    main .row.gx-0 {
+        --bs-gutter-x: 0;
+    }
+
+    main .row.g-1,
+    main .row.gx-1 {
+        --bs-gutter-x: 0.25rem;
+    }
+
+    main .row.g-2,
+    main .row.gx-2 {
+        --bs-gutter-x: 0.5rem;
+    }
+
+    main .card-body,
+    main .card-header,
+    main .card-footer {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+
+    main .display-1,
+    main .display-2,
+    main .display-3,
+    main .display-4,
+    main .display-5,
+    main .display-6 {
+        font-size: 1.75rem;
+    }
+
+    .modal-dialog {
+        max-width: calc(100vw - 1rem);
+    }
+
+    main .w-25,
+    main .w-50,
+    main .w-75 {
+        min-width: 0;
+    }
+}
+
 @tailwind utilities;
+
+/* Tailwind's `.collapse` utility (`visibility: collapse`) is emitted by its
+   `visibility` core plugin, so `corePlugins.collapse: false` in
+   tailwind.config.js does not remove it. Without this rule an opened
+   Bootstrap collapse panel (inventory grouped view) stays invisible. */
+.collapse.show,
+.collapsing {
+    visibility: visible;
+}

@@ -59,7 +59,7 @@
     <div class="card-body p-0">
         @if($repairs->count() > 0)
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-0 table-stack">
                     <thead class="table-light">
                         <tr>
                             <th>#</th>
@@ -75,17 +75,17 @@
                     <tbody>
                         @foreach($repairs as $repair)
                         <tr>
-                            <td><strong>#{{ $repair->id }}</strong></td>
-                            <td>
+                            <td class="stack-title"><strong>#{{ $repair->id }}</strong></td>
+                            <td data-label="Філія">
                                 <span class="badge bg-light text-dark">{{ $repair->branch->name }}</span>
                             </td>
-                            <td>{{ $repair->room_number }}</td>
-                            <td>
+                            <td data-label="Кабінет">{{ $repair->room_number }}</td>
+                            <td class="stack-full" data-label="Опис">
                                 <div style="max-width: 300px;">
                                     {{ Str::limit($repair->description, 100) }}
                                 </div>
                             </td>
-                            <td>
+                            <td data-label="Користувач">
                                 @include('partials.telegram-user-link', ['username' => $repair->username, 'telegramId' => $repair->user_telegram_id])
                                 @if($repair->phone)
                                     <br><small class="text-muted">
@@ -93,12 +93,12 @@
                                     </small>
                                 @endif
                             </td>
-                            <td>{!! $repair->status_badge !!}</td>
-                            <td>
+                            <td data-label="Статус">{!! $repair->status_badge !!}</td>
+                            <td data-label="Дата">
                                 <div>{{ $repair->created_at->format('d.m.Y') }}</div>
                                 <small class="text-muted">{{ $repair->created_at->format('H:i') }}</small>
                             </td>
-                            <td>
+                            <td class="stack-actions">
                                 <div class="btn-group" role="group">
                                     <a href="{{ route('repairs.show', $repair) }}"
                                        class="btn btn-sm btn-outline-primary" title="Перегляд">
@@ -225,18 +225,6 @@
     </div>
 </div>
 @endif
-
-@push('styles')
-<style>
-.pagination {
-    margin: 0;
-}
-.page-item.active .page-link {
-    background-color: #007bff;
-    border-color: #007bff;
-}
-</style>
-@endpush
 
 @push('scripts')
 @if(in_array(auth()->user()->role, ['admin', 'warehouse_keeper']))

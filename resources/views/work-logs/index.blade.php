@@ -38,12 +38,33 @@
                 </select>
             </div>
 
-            <div class="col-12 col-md-6 col-lg-2">
+            <div class="col-6 col-md-6 col-lg-2">
+                <label for="status" class="form-label">Статус</label>
+                <select name="status" id="status" class="form-select">
+                    <option value="">Усі статуси</option>
+                    <option value="in_progress" {{ request('status') === 'in_progress' ? 'selected' : '' }}>В процесі</option>
+                    <option value="done" {{ request('status') === 'done' ? 'selected' : '' }}>Виконано</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-6 col-lg-2">
+                <label for="user_id" class="form-label">Автор</label>
+                <select name="user_id" id="user_id" class="form-select">
+                    <option value="">Усі автори</option>
+                    @foreach($authors as $author)
+                        <option value="{{ $author->id }}" {{ request('user_id') == $author->id ? 'selected' : '' }}>
+                            {{ $author->name }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="col-6 col-md-6 col-lg-2">
                 <label for="date_from" class="form-label">Дата від</label>
                 <input type="date" name="date_from" id="date_from" class="form-control" value="{{ request('date_from') }}">
             </div>
 
-            <div class="col-12 col-md-6 col-lg-2">
+            <div class="col-6 col-md-6 col-lg-2">
                 <label for="date_to" class="form-label">Дата до</label>
                 <input type="date" name="date_to" id="date_to" class="form-control" value="{{ request('date_to') }}">
             </div>
@@ -56,14 +77,14 @@
             </div>
 
             <div class="col-6 col-md-3 col-lg-1">
-                <button type="submit" class="btn btn-primary w-100">
+                <button type="submit" class="btn btn-primary w-100" title="Застосувати фільтри">
                     <i class="bi bi-search"></i>
                 </button>
             </div>
 
-            @if(request()->hasAny(['work_type', 'branch_id', 'date_from', 'date_to', 'search']))
-            <div class="col-6 col-md-3">
-                <a href="{{ route('work-logs.index') }}" class="btn btn-outline-secondary w-100">
+            @if(request()->hasAny(['work_type', 'branch_id', 'status', 'user_id', 'date_from', 'date_to', 'search']))
+            <div class="col-6 col-md-3 col-lg-1">
+                <a href="{{ route('work-logs.index') }}" class="btn btn-outline-secondary w-100" title="Скинути фільтри">
                     <i class="bi bi-x"></i>
                 </a>
             </div>
@@ -76,8 +97,8 @@
 <!-- Заголовок та кнопка додавання -->
 <div class="row mb-4">
     <div class="col">
-        <div class="d-flex justify-content-between align-items-center">
-            <h2>Журнал робіт ({{ $workLogs->total() }})</h2>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h2 class="mb-0">Журнал робіт ({{ $workLogs->total() }})</h2>
             @if(auth()->user()->role === 'admin')
             <a href="{{ route('work-logs.create') }}" class="btn btn-primary">
                 <i class="bi bi-plus"></i> Додати запис
@@ -92,7 +113,7 @@
     <div class="card-body p-0">
         @if($workLogs->count() > 0)
             <div class="table-responsive">
-                <table class="table table-hover table-sm mb-0">
+                <table class="table table-hover table-sm mb-0 table-stack">
                     <thead class="table-light">
                         <tr>
                             <th style="width: 85px;">Тип</th>
@@ -107,7 +128,7 @@
                     <tbody>
                         @foreach($workLogs as $log)
                         <tr>
-                            <td>
+                            <td data-label="Тип">
                                 @switch($log->work_type)
                                     @case('inventory_transfer')
                                         <span class="badge bg-info" style="font-size: 0.7rem;">Перем.</span>
@@ -126,30 +147,40 @@
                                         @break
                                 @endswitch
                             </td>
-                            <td>
+                            <td class="stack-title">
                                 <div>
-                                    <strong class="d-block">{{ Str::limit($log->description, 40) }}</strong>
-                                    <small class="text-muted d-md-none">
-                                        {{ $log->branch->name ?? '-' }}
-                                        @if($log->room_number)
-                                            , каб. {{ $log->room_number }}
+                                    <strong class="d-block text-break">{{ Str::limit($log->description, 40) }}</strong>
+                                    <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                                        @if($log->isInProgress())
+                                            <span class="badge bg-warning text-dark" style="font-size: 0.7rem;"><i class="bi bi-hourglass-split"></i> {{ $log->getStatusLabel() }}</span>
+                                        @else
+                                            <span class="badge bg-success" style="font-size: 0.7rem;"><i class="bi bi-check-circle"></i> {{ $log->getStatusLabel() }}</span>
                                         @endif
+                                        @if($log->source === 'telegram')
+                                            <span class="badge bg-info text-dark" style="font-size: 0.7rem;"><i class="bi bi-telegram"></i> Telegram</span>
+                                        @endif
+                                    </div>
+                                    <small class="text-muted d-md-none stack-hide">
+                                        {{ $log->branch?->name ?? '-' }}@if($log->room_number), каб. {{ $log->room_number }}@endif
+                                    </small>
+                                    <small class="text-muted d-block d-lg-none stack-hide">
+                                        <i class="bi bi-person"></i> {{ Str::limit($log->user?->name ?? '-', 25) }}
                                     </small>
                                 </div>
                             </td>
-                            <td class="d-none d-md-table-cell">
-                                <small class="badge bg-light text-dark">{{ $log->branch->name ?? '-' }}</small>
+                            <td class="d-none d-md-table-cell" data-label="Філія">
+                                <small class="badge bg-light text-dark">{{ $log->branch?->name ?? '-' }}</small>
                             </td>
-                            <td class="d-none d-lg-table-cell">
+                            <td class="d-none d-lg-table-cell" data-label="Кабінет">
                                 <small>{{ $log->room_number ?? '-' }}</small>
                             </td>
-                            <td class="text-center">
+                            <td class="text-center" data-label="Дата">
                                 <small>{{ $log->performed_at->format('d.m') }}</small>
                             </td>
-                            <td class="d-none d-lg-table-cell">
-                                <small><i class="bi bi-person"></i> {{ Str::limit($log->user->name ?? '-', 15) }}</small>
+                            <td class="d-none d-lg-table-cell" data-label="Користувач">
+                                <small><i class="bi bi-person"></i> {{ Str::limit($log->user?->name ?? '-', 15) }}</small>
                             </td>
-                            <td>
+                            <td class="stack-actions">
                                 <div class="btn-group btn-group-sm" role="group">
                                     <button type="button"
                                        class="btn btn-outline-primary view-worklog-btn"
@@ -158,6 +189,15 @@
                                         <i class="bi bi-eye"></i>
                                     </button>
                                     @if(auth()->user()->role === 'admin')
+                                    @if($log->isInProgress())
+                                    <form method="POST" action="{{ route('work-logs.complete', $log) }}" class="d-inline">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" class="btn btn-outline-success btn-sm" title="Завершити" aria-label="Завершити">
+                                            <i class="bi bi-check-lg"></i>
+                                        </button>
+                                    </form>
+                                    @endif
                                     <a href="{{ route('work-logs.edit', $log) }}"
                                        class="btn btn-outline-warning" title="Редагувати">
                                         <i class="bi bi-pencil"></i>
@@ -197,12 +237,12 @@
 <!-- Пагінація -->
 @if($workLogs->total() > 0)
 <div class="stats-card mt-4 p-3">
-    <div class="d-flex justify-content-between align-items-center">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>
             Показано {{ $workLogs->firstItem() }} - {{ $workLogs->lastItem() }}
             з {{ $workLogs->total() }} записів
         </div>
-        <div>
+        <div class="mw-100 overflow-auto">
             {{ $workLogs->withQueryString()->links('vendor.pagination.bootstrap-5') }}
         </div>
     </div>
@@ -229,7 +269,7 @@
                 </div>
             </div>
 
-            <div class="modal-footer border-top" id="workLogModalFooter">
+            <div class="modal-footer border-top flex-wrap" id="workLogModalFooter">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрити</button>
             </div>
         </div>
@@ -237,6 +277,12 @@
 </div>
 
 <script>
+function escapeWorkLogHtml(value) {
+    const div = document.createElement('div');
+    div.textContent = value ?? '';
+    return div.innerHTML;
+}
+
 document.querySelectorAll('.view-worklog-btn').forEach(btn => {
     btn.addEventListener('click', function() {
         const worklogId = this.getAttribute('data-worklog-id');
@@ -249,7 +295,12 @@ document.querySelectorAll('.view-worklog-btn').forEach(btn => {
             }
         })
         .then(response => response.json())
-        .then(data => {
+        .then(raw => {
+            const data = {};
+            Object.keys(raw).forEach(key => {
+                data[key] = typeof raw[key] === 'string' ? escapeWorkLogHtml(raw[key]) : raw[key];
+            });
+
             // Update modal title
             document.getElementById('workLogModalTitle').textContent = `Запис #${data.id}`;
 
@@ -265,23 +316,31 @@ document.querySelectorAll('.view-worklog-btn').forEach(btn => {
             // Build modal content
             let content = `
                 <div class="mb-4">
-                    <div class="d-flex align-items-center gap-2 mb-4">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
                         <span class="badge bg-${badgeColor}" style="font-size: 0.95rem; padding: 0.5rem 0.75rem;">
                             ${data.work_type_label}
                         </span>
+                        <span class="badge ${data.is_in_progress ? 'bg-warning text-dark' : 'bg-success'}" style="font-size: 0.95rem; padding: 0.5rem 0.75rem;">
+                            <i class="bi ${data.is_in_progress ? 'bi-hourglass-split' : 'bi-check-circle'}"></i> ${data.status_label}
+                        </span>
+                        ${data.source === 'telegram' ? '<span class="badge bg-info text-dark" style="font-size: 0.95rem; padding: 0.5rem 0.75rem;"><i class="bi bi-telegram"></i> Telegram</span>' : ''}
                     </div>
 
                     <div class="row mb-4">
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <h6 class="text-muted mb-2 fw-600">Опис роботи</h6>
-                                <p class="mb-0">${data.description}</p>
+                                <p class="mb-0 text-break" style="white-space: pre-line;">${data.description}</p>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <h6 class="text-muted mb-2 fw-600">Тип роботи</h6>
                                 <p class="mb-0">${data.work_type_label}</p>
+                            </div>
+                            <div class="mb-3">
+                                <h6 class="text-muted mb-2 fw-600">Статус</h6>
+                                <p class="mb-0">${data.status_label}${data.completed_at ? ` <small class="text-muted">(завершено ${data.completed_at})</small>` : ''}</p>
                             </div>
                         </div>
                     </div>
@@ -325,7 +384,7 @@ document.querySelectorAll('.view-worklog-btn').forEach(btn => {
                         <div class="col-12">
                             <div class="mb-3">
                                 <h6 class="text-muted mb-2 fw-600">Примітки</h6>
-                                <p class="mb-0">${data.notes}</p>
+                                <p class="mb-0 text-break" style="white-space: pre-line;">${data.notes}</p>
                             </div>
                         </div>
                     </div>
@@ -375,6 +434,18 @@ document.querySelectorAll('.view-worklog-btn').forEach(btn => {
 
             // Update footer with action buttons
             let footer = '<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрити</button>';
+
+            if (data.is_admin && data.is_in_progress) {
+                footer += `
+                    <form method="POST" action="${data.complete_url}" class="d-inline">
+                        <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="_method" value="PATCH">
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-check-circle"></i> Завершити
+                        </button>
+                    </form>
+                `;
+            }
 
             if (data.is_admin) {
                 footer += `

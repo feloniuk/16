@@ -2,51 +2,86 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreBranchRequest;
+use App\Http\Requests\UpdateBranchRequest;
 use App\Models\Branch;
-use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class BranchController extends Controller
 {
-    public function index()
+    /**
+     * List all branches with their counters; management controls are rendered for admins only.
+     */
+    public function index(): View
     {
         $branches = Branch::withCount(['repairRequests', 'cartridgeReplacements', 'inventory'])
             ->orderBy('name')
             ->get();
 
-        return view('branches.index', compact('branches'));
-    }
-
-    public function show(Branch $branch)
-    {
-        $branch->load(['repairRequests' => function($query) {
-            $query->orderBy('created_at', 'desc')->limit(10);
-        }]);
-
-        return view('branches.show', compact('branch'));
-    }
-
-    public function store(Request $request)
-    {
-        $request->validate([
-            'name' => 'required|string|max:255|unique:branches,name'
+        return view('branches.index', [
+            'branches' => $branches,
+            'warehouseBranchId' => WarehouseController::WAREHOUSE_BRANCH_ID,
         ]);
+    }
 
+    /**
+     * Show a single branch with its counters, rooms, equipment summary and latest repair requests.
+     */
+    public function show(Branch $branch): View
+    {
+        $branch->loadCount(['repairRequests', 'cartridgeReplacements', 'inventory', 'cabinets']);
+
+        $recentRepairs = $branch->repairRequests()
+            ->orderByDesc('created_at')
+            ->limit(10)
+            ->get();
+
+        $rooms = $branch->inventory()
+            ->toBase()
+            ->selectRaw('room_number, COUNT(*) as items_count, SUM(quantity) as total_quantity')
+            ->groupBy('room_number')
+            ->orderBy('room_number')
+            ->get();
+
+        $equipmentTypes = $branch->inventory()
+            ->toBase()
+            ->selectRaw('equipment_type, COUNT(*) as items_count, SUM(quantity) as total_quantity')
+            ->groupBy('equipment_type')
+            ->orderByDesc('items_count')
+            ->orderBy('equipment_type')
+            ->limit(12)
+            ->get();
+
+        return view('branches.show', compact('branch', 'recentRepairs', 'rooms', 'equipmentTypes'));
+    }
+
+    public function create(): View
+    {
+        return view('branches.create');
+    }
+
+    public function store(StoreBranchRequest $request): RedirectResponse
+    {
         Branch::create([
-            'name' => $request->name,
-            'is_active' => true
+            'name' => $request->validated('name'),
+            'is_active' => true,
         ]);
 
         return redirect()->route('branches.index')->with('success', 'Філію створено');
     }
 
-    public function update(Request $request, Branch $branch)
+    public function edit(Branch $branch): View
     {
-        $request->validate([
-            'name' => 'required|string|max:255|unique:branches,name,' . $branch->id,
-            'is_active' => 'boolean'
+        return view('branches.edit', [
+            'branch' => $branch,
+            'isWarehouseBranch' => $branch->id === WarehouseController::WAREHOUSE_BRANCH_ID,
         ]);
+    }
 
-        $branch->update($request->only(['name', 'is_active']));
+    public function update(UpdateBranchRequest $request, Branch $branch): RedirectResponse
+    {
+        $branch->update($request->validated());
 
         return redirect()->route('branches.index')->with('success', 'Філію оновлено');
     }

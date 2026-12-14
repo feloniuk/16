@@ -106,7 +106,7 @@
                         </div>
                         <div class="card-body p-0">
                             <div class="table-responsive">
-                                <table class="table table-hover mb-0 align-middle">
+                                <table class="table table-hover mb-0 align-middle table-stack">
                                     <thead class="table-light">
                                         <tr>
                                             <th width="6%">Є</th>
@@ -120,7 +120,7 @@
                                     <tbody>
                                         <template x-for="record in records" :key="record.id">
                                             <tr :class="record.found ? 'table-success' : ''">
-                                                <td>
+                                                <td data-label="Є">
                                                     <input type="checkbox" class="form-check-input" style="width: 1.4em; height: 1.4em;" x-model="record.found">
                                                     <template x-if="record.found">
                                                         <span>
@@ -129,11 +129,11 @@
                                                         </span>
                                                     </template>
                                                 </td>
-                                                <td @click="record.found = !record.found" style="cursor: pointer;" x-text="record.equipment_type"></td>
-                                                <td x-text="[record.brand, record.model].filter(Boolean).join(' ')"></td>
-                                                <td x-text="record.serial_number"></td>
-                                                <td x-text="record.inventory_number"></td>
-                                                <td>
+                                                <td class="stack-title" @click="record.found = !record.found" style="cursor: pointer;" x-text="record.equipment_type"></td>
+                                                <td data-label="Бренд / модель" x-text="[record.brand, record.model].filter(Boolean).join(' ')"></td>
+                                                <td data-label="Серійний номер" x-text="record.serial_number"></td>
+                                                <td data-label="Інвентарний номер" x-text="record.inventory_number"></td>
+                                                <td data-label="К-сть">
                                                     <input type="number" min="0" class="form-control form-control-sm" x-model.number="record.quantity" :disabled="!record.found">
                                                 </td>
                                             </tr>
@@ -163,7 +163,7 @@
                         </div>
                         <div class="card-body p-0">
                             <div class="table-responsive" x-show="extraRows.length > 0">
-                                <table class="table table-hover mb-0">
+                                <table class="table table-hover mb-0 table-stack">
                                     <thead class="table-light">
                                         <tr>
                                             <th width="4%">#</th>
@@ -179,34 +179,34 @@
                                     <tbody x-ref="extraBody">
                                         <template x-for="(row, index) in extraRows" :key="row.uid">
                                             <tr>
-                                                <td class="text-center" x-text="index + 1"></td>
-                                                <td>
+                                                <td class="text-center stack-hide" x-text="index + 1"></td>
+                                                <td class="stack-full" data-label="Тип обладнання *">
                                                     <input type="text" class="form-control form-control-sm" maxlength="100" placeholder="Комп'ютер, Принтер..."
                                                            list="equipmentTypeList" autocomplete="off" data-enter="next"
                                                            :name="`items[n${row.uid}][equipment_type]`" x-model="row.equipment_type">
                                                 </td>
-                                                <td>
+                                                <td class="stack-full" data-label="Бренд">
                                                     <input type="text" class="form-control form-control-sm" maxlength="100" placeholder="HP, Dell..."
                                                            list="brandList" autocomplete="off" data-enter="next"
                                                            :name="`items[n${row.uid}][brand]`" x-model="row.brand">
                                                 </td>
-                                                <td>
+                                                <td class="stack-full" data-label="Модель">
                                                     <input type="text" class="form-control form-control-sm" maxlength="100" placeholder="Model" data-enter="next"
                                                            :name="`items[n${row.uid}][model]`" x-model="row.model">
                                                 </td>
-                                                <td>
+                                                <td class="stack-full" data-label="Серійний номер">
                                                     <input type="text" class="form-control form-control-sm" maxlength="100" placeholder="S/N" data-enter="next"
                                                            :name="`items[n${row.uid}][serial_number]`" x-model="row.serial_number">
                                                 </td>
-                                                <td>
+                                                <td class="stack-full" data-label="Інвентарний номер">
                                                     <input type="text" class="form-control form-control-sm" maxlength="100" placeholder="Інв. №" data-enter="next"
                                                            :name="`items[n${row.uid}][inventory_number]`" x-model="row.inventory_number">
                                                 </td>
-                                                <td>
+                                                <td data-label="К-сть">
                                                     <input type="number" min="0" class="form-control form-control-sm" data-enter="next"
                                                            :name="`items[n${row.uid}][quantity]`" x-model.number="row.quantity">
                                                 </td>
-                                                <td class="text-center">
+                                                <td class="text-center stack-actions">
                                                     <button type="button" class="btn btn-sm btn-outline-danger" title="Видалити" tabindex="-1" @click="removeRow(index)">
                                                         <i class="bi bi-trash"></i>
                                                     </button>

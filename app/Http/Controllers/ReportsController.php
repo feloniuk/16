@@ -1,43 +1,35 @@
-<?php 
+<?php
 
 namespace App\Http\Controllers;
 
-use App\Models\RepairRequest;
-use App\Models\CartridgeReplacement;
+use App\Http\Requests\ReportFilterRequest;
 use App\Models\Branch;
+use App\Models\CartridgeReplacement;
+use App\Models\RepairRequest;
 use App\Models\RoomInventory;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportsController extends Controller
 {
-    public function index()
+    private const NO_BRANCH_LABEL = 'Без філії';
+
+    private const RECENT_LIMIT = 50;
+
+    public function index(): View
     {
         return view('reports.index');
     }
 
-    public function repairs(Request $request)
+    /**
+     * Repair requests for a period: totals by status, by branch and by day.
+     */
+    public function repairs(ReportFilterRequest $request): View
     {
-        $request->validate([
-            'date_from' => 'nullable|date',
-            'date_to' => 'nullable|date|after_or_equal:date_from',
-            'branch_id' => 'nullable|exists:branches,id'
-        ]);
+        $repairs = $this->repairsQuery($request)->get();
 
-        $dateFrom = $request->date_from ? Carbon::parse($request->date_from) : Carbon::now()->subMonth();
-        $dateTo = $request->date_to ? Carbon::parse($request->date_to) : Carbon::now();
-
-        $query = RepairRequest::with('branch')
-            ->whereBetween('created_at', [$dateFrom->startOfDay(), $dateTo->endOfDay()]);
-
-        if ($request->filled('branch_id')) {
-            $query->where('branch_id', $request->branch_id);
-        }
-
-        $repairs = $query->orderBy('created_at', 'desc')->get();
-
-        // Статистика
         $stats = [
             'total' => $repairs->count(),
             'new' => $repairs->where('status', 'нова')->count(),
@@ -45,268 +37,254 @@ class ReportsController extends Controller
             'completed' => $repairs->where('status', 'виконана')->count(),
         ];
 
-        // Группировка по дням
-        $dailyStats = $repairs->groupBy(function($repair) {
-            return $repair->created_at->format('Y-m-d');
-        })->map(function($group) {
-            return $group->count();
-        });
+        $dailyStats = $repairs
+            ->groupBy(fn (RepairRequest $repair): string => $repair->created_at->format('Y-m-d'))
+            ->map(fn (Collection $group): int => $group->count())
+            ->sortKeysDesc();
 
-        // Группировка по филиалам
-        $branchStats = $repairs->groupBy('branch.name')->map(function($group) {
-            return [
+        $branchStats = $repairs
+            ->groupBy(fn (RepairRequest $repair): string => $repair->branch?->name ?? self::NO_BRANCH_LABEL)
+            ->map(fn (Collection $group): array => [
                 'total' => $group->count(),
                 'new' => $group->where('status', 'нова')->count(),
+                'in_progress' => $group->where('status', 'в_роботі')->count(),
                 'completed' => $group->where('status', 'виконана')->count(),
-            ];
-        });
+            ])
+            ->sortByDesc('total');
 
-        $branches = Branch::where('is_active', true)->get();
-
-        return view('reports.repairs', compact(
-            'repairs', 'stats', 'dailyStats', 'branchStats', 
-            'branches', 'dateFrom', 'dateTo'
-        ));
+        return view('reports.repairs', [
+            'recentRepairs' => $repairs->take(self::RECENT_LIMIT),
+            'stats' => $stats,
+            'dailyStats' => $dailyStats,
+            'branchStats' => $branchStats,
+            'branches' => $this->activeBranches(),
+            'dateFrom' => $request->dateFrom(),
+            'dateTo' => $request->dateTo(),
+            'branchId' => $request->branchId(),
+        ]);
     }
 
-    public function cartridges(Request $request)
+    /**
+     * Cartridge replacements for a period: totals by cartridge type, by branch and by day.
+     */
+    public function cartridges(ReportFilterRequest $request): View
     {
-        $request->validate([
-            'date_from' => 'nullable|date',
-            'date_to' => 'nullable|date|after_or_equal:date_from',
-            'branch_id' => 'nullable|exists:branches,id'
+        $cartridges = $this->cartridgesQuery($request)->get();
+
+        $typeStats = $cartridges
+            ->groupBy(fn (CartridgeReplacement $cartridge): string => $cartridge->cartridge_type ?: 'Не вказано')
+            ->map(fn (Collection $group): int => $group->count())
+            ->sortDesc();
+
+        $branchStats = $cartridges
+            ->groupBy(fn (CartridgeReplacement $cartridge): string => $cartridge->branch?->name ?? self::NO_BRANCH_LABEL)
+            ->map(fn (Collection $group): int => $group->count())
+            ->sortDesc();
+
+        $dailyStats = $cartridges
+            ->groupBy(fn (CartridgeReplacement $cartridge): string => $cartridge->replacement_date->format('Y-m-d'))
+            ->map(fn (Collection $group): int => $group->count())
+            ->sortKeysDesc();
+
+        return view('reports.cartridges', [
+            'recentCartridges' => $cartridges->take(self::RECENT_LIMIT),
+            'total' => $cartridges->count(),
+            'typeStats' => $typeStats,
+            'branchStats' => $branchStats,
+            'dailyStats' => $dailyStats,
+            'branches' => $this->activeBranches(),
+            'dateFrom' => $request->dateFrom(),
+            'dateTo' => $request->dateTo(),
+            'branchId' => $request->branchId(),
+        ]);
+    }
+
+    /**
+     * Equipment in branches (warehouse stock excluded): totals by type, by branch and by brand.
+     */
+    public function inventory(): View
+    {
+        $typeStats = RoomInventory::query()
+            ->equipment()
+            ->toBase()
+            ->selectRaw('equipment_type, COUNT(*) as items_count')
+            ->groupBy('equipment_type')
+            ->orderByDesc('items_count')
+            ->orderBy('equipment_type')
+            ->pluck('items_count', 'equipment_type');
+
+        $branchNames = Branch::query()->pluck('name', 'id');
+
+        $branchStats = RoomInventory::query()
+            ->equipment()
+            ->toBase()
+            ->selectRaw('branch_id, COUNT(*) as items_count, COUNT(DISTINCT equipment_type) as types_count')
+            ->groupBy('branch_id')
+            ->orderByDesc('items_count')
+            ->get()
+            ->map(fn (object $row): array => [
+                'branch_id' => $branchNames->has($row->branch_id) ? (int) $row->branch_id : null,
+                'name' => $branchNames->get($row->branch_id, self::NO_BRANCH_LABEL),
+                'total' => (int) $row->items_count,
+                'types' => (int) $row->types_count,
+            ]);
+
+        $brandStats = RoomInventory::query()
+            ->equipment()
+            ->whereNotNull('brand')
+            ->where('brand', '!=', '')
+            ->toBase()
+            ->selectRaw('brand, COUNT(*) as items_count')
+            ->groupBy('brand')
+            ->orderByDesc('items_count')
+            ->orderBy('brand')
+            ->limit(10)
+            ->pluck('items_count', 'brand');
+
+        return view('reports.inventory', [
+            'total' => (int) $typeStats->sum(),
+            'typeStats' => $typeStats,
+            'branchStats' => $branchStats,
+            'brandStats' => $brandStats,
+        ]);
+    }
+
+    /**
+     * Download the data of one report as CSV (semicolon separated, UTF-8 with BOM for Excel).
+     */
+    public function export(ReportFilterRequest $request): StreamedResponse
+    {
+        return match ($request->query('type', 'repairs')) {
+            'repairs' => $this->exportRepairs($request),
+            'cartridges' => $this->exportCartridges($request),
+            'inventory' => $this->exportInventory(),
+            default => abort(404),
+        };
+    }
+
+    private function exportRepairs(ReportFilterRequest $request): StreamedResponse
+    {
+        $rows = $this->repairsQuery($request)->lazy()->map(fn (RepairRequest $repair): array => [
+            $repair->id,
+            $repair->branch?->name ?? self::NO_BRANCH_LABEL,
+            $repair->room_number,
+            $repair->description,
+            $repair->username ?: 'ID: '.$repair->user_telegram_id,
+            $repair->phone,
+            $repair->status,
+            $repair->created_at?->format('d.m.Y H:i'),
+            $repair->updated_at?->format('d.m.Y H:i'),
         ]);
 
-        $dateFrom = $request->date_from ? Carbon::parse($request->date_from) : Carbon::now()->subMonth();
-        $dateTo = $request->date_to ? Carbon::parse($request->date_to) : Carbon::now();
-
-        $query = CartridgeReplacement::with('branch')
-            ->whereBetween('replacement_date', [$dateFrom, $dateTo]);
-
-        if ($request->filled('branch_id')) {
-            $query->where('branch_id', $request->branch_id);
-        }
-
-        $cartridges = $query->orderBy('replacement_date', 'desc')->get();
-
-        // Статистика по типам картриджей
-        $typeStats = $cartridges->groupBy('cartridge_type')
-            ->map(function($group) {
-                return $group->count();
-            })
-            ->sortDesc();
-
-        // Статистика по филиалам
-        $branchStats = $cartridges->groupBy('branch.name')
-            ->map(function($group) {
-                return $group->count();
-            })
-            ->sortDesc();
-
-        // Динамика по дням
-        $dailyStats = $cartridges->groupBy(function($item) {
-            return $item->replacement_date->format('Y-m-d');
-        })->map(function($group) {
-            return $group->count();
-        });
-
-        $branches = Branch::where('is_active', true)->get();
-
-        return view('reports.cartridges', compact(
-            'cartridges', 'typeStats', 'branchStats', 'dailyStats',
-            'branches', 'dateFrom', 'dateTo'
-        ));
+        return $this->streamCsv(
+            'repairs_report',
+            ['ID', 'Філія', 'Кабінет', 'Опис', 'Користувач', 'Телефон', 'Статус', 'Створено', 'Оновлено'],
+            $rows
+        );
     }
 
-    public function inventory(Request $request)
+    private function exportCartridges(ReportFilterRequest $request): StreamedResponse
     {
-        $inventory = RoomInventory::with('branch')->get();
+        $rows = $this->cartridgesQuery($request)->lazy()->map(fn (CartridgeReplacement $cartridge): array => [
+            $cartridge->id,
+            $cartridge->branch?->name ?? self::NO_BRANCH_LABEL,
+            $cartridge->room_number,
+            $cartridge->printer_info,
+            $cartridge->cartridge_type,
+            $cartridge->username ?: 'ID: '.$cartridge->user_telegram_id,
+            $cartridge->replacement_date?->format('d.m.Y'),
+            $cartridge->notes,
+        ]);
 
-        // Статистика по типам оборудования
-        $typeStats = $inventory->groupBy('equipment_type')
-            ->map(function($group) {
-                return $group->count();
-            })
-            ->sortDesc();
-
-        // Статистика по филиалам
-        $branchStats = $inventory->groupBy('branch.name')
-            ->map(function($group) {
-                return [
-                    'total' => $group->count(),
-                    'types' => $group->groupBy('equipment_type')->count()
-                ];
-            });
-
-        // Статистика по брендам
-        $brandStats = $inventory->where('brand', '!=', '')
-            ->groupBy('brand')
-            ->map(function($group) {
-                return $group->count();
-            })
-            ->sortDesc()
-            ->take(10);
-
-        return view('reports.inventory', compact(
-            'inventory', 'typeStats', 'branchStats', 'brandStats'
-        ));
+        return $this->streamCsv(
+            'cartridges_report',
+            ['ID', 'Філія', 'Кабінет', 'Принтер', 'Тип картриджа', 'Користувач', 'Дата заміни', 'Примітки'],
+            $rows
+        );
     }
 
-    public function export(Request $request)
+    private function exportInventory(): StreamedResponse
     {
-        $type = $request->get('type', 'repairs');
-        
-        switch ($type) {
-            case 'repairs':
-                return $this->exportRepairs($request);
-            case 'cartridges':
-                return $this->exportCartridges($request);
-            case 'inventory':
-                return $this->exportInventory($request);
-            default:
-                abort(404);
-        }
+        $rows = RoomInventory::query()
+            ->equipment()
+            ->with('branch')
+            ->orderBy('branch_id')
+            ->orderBy('room_number')
+            ->orderBy('id')
+            ->lazy()
+            ->map(fn (RoomInventory $item): array => [
+                $item->id,
+                $item->branch?->name ?? self::NO_BRANCH_LABEL,
+                $item->room_number,
+                $item->equipment_type,
+                $item->brand,
+                $item->model,
+                $item->serial_number,
+                $item->inventory_number,
+                $item->notes,
+            ]);
+
+        return $this->streamCsv(
+            'inventory_report',
+            ['ID', 'Філія', 'Кабінет', 'Тип обладнання', 'Бренд', 'Модель', 'Серійний номер', 'Інвентарний номер', 'Примітки'],
+            $rows
+        );
     }
 
-    private function exportRepairs(Request $request)
+    /**
+     * @return Builder<RepairRequest>
+     */
+    private function repairsQuery(ReportFilterRequest $request): Builder
     {
-        $dateFrom = $request->date_from ? Carbon::parse($request->date_from) : Carbon::now()->subMonth();
-        $dateTo = $request->date_to ? Carbon::parse($request->date_to) : Carbon::now();
+        return RepairRequest::query()
+            ->with('branch')
+            ->whereBetween('created_at', [$request->dateFrom(), $request->dateTo()])
+            ->when($request->branchId(), fn (Builder $query, int $branchId) => $query->where('branch_id', $branchId))
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
 
-        $query = RepairRequest::with('branch')
-            ->whereBetween('created_at', [$dateFrom->startOfDay(), $dateTo->endOfDay()]);
+    /**
+     * @return Builder<CartridgeReplacement>
+     */
+    private function cartridgesQuery(ReportFilterRequest $request): Builder
+    {
+        return CartridgeReplacement::query()
+            ->with('branch')
+            ->whereDate('replacement_date', '>=', $request->dateFrom()->toDateString())
+            ->whereDate('replacement_date', '<=', $request->dateTo()->toDateString())
+            ->when($request->branchId(), fn (Builder $query, int $branchId) => $query->where('branch_id', $branchId))
+            ->orderByDesc('replacement_date')
+            ->orderByDesc('id');
+    }
 
-        if ($request->filled('branch_id')) {
-            $query->where('branch_id', $request->branch_id);
-        }
+    /**
+     * @return Collection<int, Branch>
+     */
+    private function activeBranches(): Collection
+    {
+        return Branch::query()->where('is_active', true)->orderBy('name')->get();
+    }
 
-        $repairs = $query->orderBy('created_at', 'desc')->get();
+    /**
+     * @param  array<int, string>  $header
+     * @param  iterable<int, array<int, mixed>>  $rows
+     */
+    private function streamCsv(string $name, array $header, iterable $rows): StreamedResponse
+    {
+        $filename = $name.'_'.now()->format('Y-m-d').'.csv';
 
-        $filename = 'repairs_report_' . date('Y-m-d') . '.csv';
-        
-        $headers = [
-            'Content-Type' => 'text/csv; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-        ];
-
-        $callback = function() use ($repairs) {
+        return response()->streamDownload(function () use ($header, $rows): void {
             $file = fopen('php://output', 'w');
-            
-            fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
-            
-            fputcsv($file, [
-                'ID', 'Филиал', 'Кабинет', 'Описание', 'Пользователь', 
-                'Телефон', 'Статус', 'Создано', 'Обновлено'
-            ], ';');
 
-            foreach ($repairs as $repair) {
-                fputcsv($file, [
-                    $repair->id,
-                    $repair->branch->name,
-                    $repair->room_number,
-                    $repair->description,
-                    $repair->username ?: 'ID: ' . $repair->user_telegram_id,
-                    $repair->phone,
-                    $repair->status,
-                    $repair->created_at->format('d.m.Y H:i'),
-                    $repair->updated_at->format('d.m.Y H:i')
-                ], ';');
+            fwrite($file, "\xEF\xBB\xBF");
+            fputcsv($file, $header, ';');
+
+            foreach ($rows as $row) {
+                fputcsv($file, $row, ';');
             }
 
             fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
-    }
-
-    private function exportCartridges(Request $request)
-    {
-        $dateFrom = $request->date_from ? Carbon::parse($request->date_from) : Carbon::now()->subMonth();
-        $dateTo = $request->date_to ? Carbon::parse($request->date_to) : Carbon::now();
-
-        $query = CartridgeReplacement::with('branch')
-            ->whereBetween('replacement_date', [$dateFrom, $dateTo]);
-
-        if ($request->filled('branch_id')) {
-            $query->where('branch_id', $request->branch_id);
-        }
-
-        $cartridges = $query->orderBy('replacement_date', 'desc')->get();
-
-        $filename = 'cartridges_report_' . date('Y-m-d') . '.csv';
-        
-        $headers = [
-            'Content-Type' => 'text/csv; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-        ];
-
-        $callback = function() use ($cartridges) {
-            $file = fopen('php://output', 'w');
-            
-            fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
-            
-            fputcsv($file, [
-                'ID', 'Филиал', 'Кабинет', 'Принтер', 'Тип картриджа', 
-                'Пользователь', 'Дата замены', 'Заметки'
-            ], ';');
-
-            foreach ($cartridges as $cartridge) {
-                fputcsv($file, [
-                    $cartridge->id,
-                    $cartridge->branch->name,
-                    $cartridge->room_number,
-                    $cartridge->printer_info,
-                    $cartridge->cartridge_type,
-                    $cartridge->username ?: 'ID: ' . $cartridge->user_telegram_id,
-                    $cartridge->replacement_date->format('d.m.Y'),
-                    $cartridge->notes
-                ], ';');
-            }
-
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
-    }
-
-    private function exportInventory(Request $request)
-    {
-        $inventory = RoomInventory::with('branch')->orderBy('branch_id')->orderBy('room_number')->get();
-
-        $filename = 'inventory_report_' . date('Y-m-d') . '.csv';
-        
-        $headers = [
-            'Content-Type' => 'text/csv; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-        ];
-
-        $callback = function() use ($inventory) {
-            $file = fopen('php://output', 'w');
-            
-            fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
-            
-            fputcsv($file, [
-                'ID', 'Филиал', 'Кабинет', 'Тип оборудования', 'Бренд', 
-                'Модель', 'Серийный номер', 'Инвентарный номер', 'Заметки'
-            ], ';');
-
-            foreach ($inventory as $item) {
-                fputcsv($file, [
-                    $item->id,
-                    $item->branch->name,
-                    $item->room_number,
-                    $item->equipment_type,
-                    $item->brand,
-                    $item->model,
-                    $item->serial_number,
-                    $item->inventory_number,
-                    $item->notes
-                ], ';');
-            }
-
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        }, $filename, ['Content-Type' => 'text/csv; charset=utf-8']);
     }
 }

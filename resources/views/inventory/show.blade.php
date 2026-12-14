@@ -93,7 +93,7 @@
         <div class="stats-card p-4 mt-4">
             <h5 class="mb-3"><i class="bi bi-clock-history"></i> Історія переміщень</h5>
             <div class="table-responsive">
-                <table class="table table-sm">
+                <table class="table table-sm table-stack">
                     <thead>
                         <tr>
                             <th>Дата</th>
@@ -107,22 +107,22 @@
                     <tbody>
                         @foreach($transfers as $transfer)
                         <tr>
-                            <td>{{ $transfer->transfer_date->format('d.m.Y') }}</td>
-                            <td>
+                            <td class="stack-title">{{ $transfer->transfer_date->format('d.m.Y') }}</td>
+                            <td data-label="Звідки">
                                 <small>
                                     {{ $transfer->fromBranch ? $transfer->fromBranch->name : '-' }}
                                     <br>{{ $transfer->from_room_number }}
                                 </small>
                             </td>
-                            <td>
+                            <td data-label="Куди">
                                 <small>
                                     {{ $transfer->toBranch->name }}
                                     <br>{{ $transfer->to_room_number }}
                                 </small>
                             </td>
-                            <td><span class="badge bg-info">{{ $transfer->quantity }}</span></td>
-                            <td>{{ $transfer->user->name }}</td>
-                            <td>{{ $transfer->notes ?: '-' }}</td>
+                            <td data-label="К-сть"><span class="badge bg-info">{{ $transfer->quantity }}</span></td>
+                            <td data-label="Користувач">{{ $transfer->user->name }}</td>
+                            <td class="stack-full" data-label="Примітка">{{ $transfer->notes ?: '-' }}</td>
                         </tr>
                         @endforeach
                     </tbody>

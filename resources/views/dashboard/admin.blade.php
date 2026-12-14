@@ -75,7 +75,7 @@
             
             @if($recentRepairs->count() > 0)
                 <div class="table-responsive">
-                    <table class="table table-hover">
+                    <table class="table table-hover table-stack">
                         <thead class="table-light">
                             <tr>
                                 <th>#</th>
@@ -89,12 +89,12 @@
                         <tbody>
                             @foreach($recentRepairs as $repair)
                             <tr>
-                                <td>{{ $repair->id }}</td>
-                                <td>{{ $repair->branch->name }}</td>
-                                <td>{{ $repair->room_number }}</td>
-                                <td>{!! $repair->status_badge !!}</td>
-                                <td>{{ $repair->created_at->format('d.m.Y H:i') }}</td>
-                                <td>
+                                <td data-label="#">{{ $repair->id }}</td>
+                                <td class="stack-title">{{ $repair->branch->name }}</td>
+                                <td data-label="Кабінет">{{ $repair->room_number }}</td>
+                                <td data-label="Статус">{!! $repair->status_badge !!}</td>
+                                <td data-label="Дата">{{ $repair->created_at->format('d.m.Y H:i') }}</td>
+                                <td class="stack-actions">
                                     <a href="{{ route('repairs.show', $repair) }}" class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-eye"></i>
                                     </a>

@@ -98,7 +98,7 @@
             <div class="collapse" id="group-{{ $loop->index }}">
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover mb-0 table-stack">
                             <thead class="table-light">
                                 <tr>
                                     <th style="width: 10%">Інв. №</th>
@@ -114,27 +114,27 @@
                             <tbody>
                                 @foreach($group['items'] as $item)
                                 <tr>
-                                    <td>
+                                    <td class="stack-title">
                                         <code class="text-primary">{{ $item->inventory_number }}</code>
                                     </td>
-                                    <td>
+                                    <td data-label="Філія">
                                         <span class="badge bg-secondary">{{ $item->branch->name }}</span>
                                     </td>
-                                    <td>{{ $item->room_number }}</td>
-                                    <td>
+                                    <td data-label="Кабінет">{{ $item->room_number }}</td>
+                                    <td data-label="К-сть">
                                         <strong>{{ $item->quantity }}</strong> 
                                         <small class="text-muted">{{ $item->unit }}</small>
                                     </td>
-                                    <td>{{ $item->brand ?: '—' }}</td>
-                                    <td>{{ $item->model ?: '—' }}</td>
-                                    <td>
+                                    <td data-label="Бренд">{{ $item->brand ?: '—' }}</td>
+                                    <td data-label="Модель">{{ $item->model ?: '—' }}</td>
+                                    <td data-label="Серійний №">
                                         @if($item->serial_number)
                                             <small class="text-muted">{{ $item->serial_number }}</small>
                                         @else
                                             <span class="text-muted">—</span>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td class="stack-actions">
                                         <div class="btn-group btn-group-sm">
                                             <a href="{{ route('inventory.show', $item) }}" 
                                                class="btn btn-outline-primary" 
@@ -213,7 +213,7 @@
 
             <!-- Детали групп баланса -->
             <div class="table-responsive mt-3">
-                <table class="table table-sm">
+                <table class="table table-sm table-stack">
                     <thead>
                         <tr>
                             <th>Группа баланса</th>
@@ -225,10 +225,10 @@
                     <tbody>
                         @foreach($totals['balance_code_details'] as $balanceCode => $details)
                         <tr>
-                            <td>{{ $balanceCode }}</td>
-                            <td>{{ $details['equipment_types_count'] }}</td>
-                            <td>{{ $details['positions_count'] }}</td>
-                            <td>{{ $details['total_quantity'] }}</td>
+                            <td class="stack-title">{{ $balanceCode }}</td>
+                            <td data-label="Уникальных наименований">{{ $details['equipment_types_count'] }}</td>
+                            <td data-label="Позиций">{{ $details['positions_count'] }}</td>
+                            <td data-label="Общее количество">{{ $details['total_quantity'] }}</td>
                         </tr>
                         @endforeach
                     </tbody>

@@ -15,7 +15,7 @@ class DirectorInventoryController extends Controller
 
     public function warehouse(Request $request)
     {
-        $query = RoomInventory::warehouse();
+        $query = RoomInventory::warehouse()->notArchived();
         $categories = config('warehouse-categories');
 
         $activeCategory = $request->get('category', $categories[0] ?? null);
@@ -40,7 +40,7 @@ class DirectorInventoryController extends Controller
 
         // Total value across ALL matching items (not just current page)
         $totalValue = (clone $query)->sum(DB::raw('quantity * COALESCE(price, 0)'));
-        $lowStockItems = RoomInventory::warehouse()->where('category', $activeCategory)->lowStock()->count();
+        $lowStockItems = RoomInventory::warehouse()->notArchived()->where('category', $activeCategory)->lowStock()->count();
 
         $items = $query->orderBy('full_name')->paginate(50);
 

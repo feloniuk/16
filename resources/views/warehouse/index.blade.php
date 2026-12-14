@@ -32,6 +32,9 @@
         <h5 class="card-title mb-3">Додаткові фільтри</h5>
         <form method="GET" action="{{ route('warehouse.index') }}" class="row g-3 align-items-end">
             <input type="hidden" name="category" value="{{ $activeCategory }}">
+            @if($showArchived)
+                <input type="hidden" name="archived" value="1">
+            @endif
 
             <div class="col-12 col-md-6 col-lg-4">
                 <label for="search" class="form-label">Пошук</label>
@@ -94,7 +97,7 @@
 </div>
 @endif
 
-@if($lowStockCount > 0)
+@if($lowStockCount > 0 && ! $showArchived)
 <div class="row mb-4">
     <div class="col">
         <div class="alert alert-warning">
@@ -110,10 +113,23 @@
     <div class="col">
         <div class="d-flex justify-content-between align-items-center">
             <h2>
-                Товари на складі ({{ $items->total() }} найменувань)
+                {{ $showArchived ? 'Архів складу' : 'Товари на складі' }} ({{ $items->total() }} найменувань)
                 <span class="badge bg-info">Згруповано</span>
             </h2>
             <div>
+                <div class="btn-group me-2" role="group" aria-label="Активні або архівні найменування">
+                    <a href="{{ route('warehouse.index', ['category' => $activeCategory]) }}"
+                       class="btn {{ $showArchived ? 'btn-outline-secondary' : 'btn-secondary' }}">
+                        Активні
+                    </a>
+                    <a href="{{ route('warehouse.index', ['category' => $activeCategory, 'archived' => 1]) }}"
+                       class="btn {{ $showArchived ? 'btn-secondary' : 'btn-outline-secondary' }}">
+                        <i class="bi bi-archive"></i> Архів
+                        @if($archivedCount > 0)
+                            <span class="badge bg-light text-dark">{{ $archivedCount }}</span>
+                        @endif
+                    </a>
+                </div>
                 <a href="{{ route('warehouse-inventory.quick') }}" class="btn btn-warning me-2">
                     <i class="bi bi-clipboard-check"></i> Швидка інвентаризація
                 </a>
@@ -132,15 +148,15 @@
     <div class="card-body p-0">
         @if($items->count() > 0)
             <div class="table-responsive">
-                <table class="table table-hover table-sm mb-0">
+                <table class="table table-hover table-sm table-stack mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th style="width: 44px;"></th>
+                            <th class="md:w-[44px]"></th>
                             <th>Найменування</th>
                             <th class="d-none d-md-table-cell">Категорія</th>
-                            <th class="text-center" style="width: 80px;">Залишок</th>
+                            <th class="text-center md:w-[80px]">Залишок</th>
                             <th class="d-none d-lg-table-cell text-center">Поз.</th>
-                            <th class="text-center" style="width: 100px;">Дії</th>
+                            <th class="text-center md:w-[140px]">Дії</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -149,7 +165,7 @@
                             $isLowStock = $item->total_quantity <= $item->min_quantity;
                         @endphp
                         <tr class="{{ $isLowStock ? 'table-warning' : '' }}">
-                            <td class="text-center">
+                            <td class="text-center" data-label="Пріоритет">
                                 <button type="button"
                                         class="btn btn-link p-2 priority-star {{ $item->is_priority ? 'text-warning' : 'text-muted' }}"
                                         data-equipment-type="{{ $item->equipment_type }}"
@@ -159,16 +175,16 @@
                                     <i class="bi {{ $item->is_priority ? 'bi-star-fill' : 'bi-star' }} fs-5"></i>
                                 </button>
                             </td>
-                            <td>
+                            <td class="stack-title">
                                 <div>
                                     <strong class="d-block">{{ $item->equipment_type }}</strong>
                                     <small class="text-muted d-md-none">{{ $item->unit }}</small>
                                 </div>
                             </td>
-                            <td class="d-none d-md-table-cell">
+                            <td class="d-none d-md-table-cell" data-label="Категорія">
                                 <small>{{ $item->category ?? '-' }}</small>
                             </td>
-                            <td class="text-center">
+                            <td class="text-center" data-label="Залишок">
                                 <span class="badge {{ $isLowStock ? 'bg-warning text-dark' : 'bg-success' }}">
                                     {{ $item->total_quantity }}
                                 </span>
@@ -176,10 +192,10 @@
                                     <br><i class="bi bi-exclamation-triangle text-warning" title="Низький залишок"></i>
                                 @endif
                             </td>
-                            <td class="d-none d-lg-table-cell text-center">
+                            <td class="d-none d-lg-table-cell text-center" data-label="Поз.">
                                 <span class="badge bg-secondary">{{ $item->items_count }}</span>
                             </td>
-                            <td>
+                            <td class="stack-actions">
                                 <div class="btn-group btn-group-sm" role="group">
                                     @if($item->items_count == 1)
                                         <a href="{{ route('warehouse.show', ['item' => explode(',', $item->item_ids)[0]]) }}"
@@ -192,6 +208,11 @@
                                             <i class="bi bi-eye"></i>
                                         </a>
                                     @endif
+                                    @if($showArchived)
+                                    <button type="submit" form="restoreForm{{ $loop->index }}" class="btn btn-outline-success" title="Відновити з архіву">
+                                        <i class="bi bi-arrow-counterclockwise"></i>
+                                    </button>
+                                    @else
                                     @if($item->total_quantity > 0)
                                     <button type="button" class="btn btn-outline-info"
                                             onclick="showIssueModal('{{ addslashes($item->equipment_type) }}', {{ $item->total_quantity }}, '{{ addslashes($item->unit) }}')"
@@ -204,7 +225,21 @@
                                             title="Надходження">
                                         <i class="bi bi-box-arrow-in-left"></i>
                                     </button>
+                                    <button type="button" class="btn btn-outline-secondary archive-btn"
+                                            data-equipment-type="{{ $item->equipment_type }}"
+                                            data-quantity="{{ $item->total_quantity }}"
+                                            data-unit="{{ $item->unit }}"
+                                            title="В архів">
+                                        <i class="bi bi-archive"></i>
+                                    </button>
+                                    @endif
                                 </div>
+                                @if($showArchived)
+                                <form method="POST" action="{{ route('warehouse.restore-by-name') }}" id="restoreForm{{ $loop->index }}" class="d-none">
+                                    @csrf
+                                    <input type="hidden" name="equipment_type" value="{{ $item->equipment_type }}">
+                                </form>
+                                @endif
                             </td>
                         </tr>
                         @endforeach
@@ -214,11 +249,16 @@
         @else
             <div class="text-center py-5">
                 <i class="bi bi-box fs-1 text-muted"></i>
+                @if($showArchived)
+                <h5 class="text-muted mt-3">Архів порожній</h5>
+                <p class="text-muted">Тут з'являться найменування, які ви перенесете в архів</p>
+                @else
                 <h5 class="text-muted mt-3">Товари не знайдені</h5>
                 <p class="text-muted">Спробуйте змінити параметри пошуку або додайте новий товар</p>
                 <a href="{{ route('warehouse.create') }}" class="btn btn-primary">
                     <i class="bi bi-plus"></i> Додати товар
                 </a>
+                @endif
             </div>
         @endif
     </div>
@@ -324,6 +364,36 @@
     </div>
 </div>
 
+<!-- Archive Modal -->
+<div class="modal fade" id="archiveModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ route('warehouse.archive-by-name') }}">
+                @csrf
+                <input type="hidden" name="equipment_type" id="archiveEquipmentType">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-archive"></i> Перенести в архів</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">Найменування <strong id="archiveItemName"></strong> зникне зі списку складу, пошуку, видачі та заявок на закупівлю.</p>
+                    <div class="alert alert-warning d-none" id="archiveStockWarning">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        На складі ще є залишок: <strong id="archiveStock"></strong>. Він збережеться, але видати його можна буде лише після відновлення з архіву.
+                    </div>
+                    <p class="text-muted mb-0">Історія руху зберігається. Найменування можна відновити у вкладці «Архів».</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Скасувати</button>
+                    <button type="submit" class="btn btn-dark">
+                        <i class="bi bi-archive"></i> В архів
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @include('warehouse.partials.batch-issue-modal')
 @endsection
 
@@ -348,6 +418,17 @@ function showIssueModal(equipmentType, available, unit) {
     document.getElementById('issueNote').value = '';
     new bootstrap.Modal(document.getElementById('issueModal')).show();
 }
+
+document.querySelectorAll('.archive-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        const quantity = parseInt(this.dataset.quantity, 10) || 0;
+        document.getElementById('archiveEquipmentType').value = this.dataset.equipmentType;
+        document.getElementById('archiveItemName').textContent = this.dataset.equipmentType;
+        document.getElementById('archiveStock').textContent = quantity + ' ' + (this.dataset.unit || '');
+        document.getElementById('archiveStockWarning').classList.toggle('d-none', quantity <= 0);
+        new bootstrap.Modal(document.getElementById('archiveModal')).show();
+    });
+});
 
 document.querySelectorAll('.priority-star').forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -408,13 +489,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
 @push('styles')
 <style>
-.pagination {
-    margin: 0;
-}
-.page-item.active .page-link {
-    background-color: #007bff;
-    border-color: #007bff;
-}
 .table td {
     vertical-align: middle;
 }

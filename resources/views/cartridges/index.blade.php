@@ -59,7 +59,7 @@
     <div class="card-body p-0">
         @if($cartridges->count() > 0)
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-0 table-stack">
                     <thead class="table-light">
                         <tr>
                             <th>#</th>
@@ -75,27 +75,27 @@
                     <tbody>
                         @foreach($cartridges as $cartridge)
                         <tr>
-                            <td><strong>#{{ $cartridge->id }}</strong></td>
-                            <td>
+                            <td class="stack-title"><strong>#{{ $cartridge->id }}</strong></td>
+                            <td data-label="Філія">
                                 <span class="badge bg-light text-dark">{{ $cartridge->branch->name }}</span>
                             </td>
-                            <td>{{ $cartridge->room_number }}</td>
-                            <td>
+                            <td data-label="Кабинет">{{ $cartridge->room_number }}</td>
+                            <td data-label="Принтер">
                                 <div style="max-width: 200px;">
                                     {{ Str::limit($cartridge->printer_info, 50) }}
                                 </div>
                             </td>
-                            <td>
+                            <td data-label="Тип картриджа">
                                 <span class="badge bg-warning">{{ $cartridge->cartridge_type }}</span>
                             </td>
-                            <td>
+                            <td data-label="Користувач">
                                 @include('partials.telegram-user-link', ['username' => $cartridge->username, 'telegramId' => $cartridge->user_telegram_id])
                             </td>
-                            <td>
+                            <td data-label="Дата заміни">
                                 <div>{{ $cartridge->replacement_date->format('d.m.Y') }}</div>
                                 <small class="text-muted">{{ $cartridge->created_at->format('H:i') }}</small>
                             </td>
-                            <td>
+                            <td class="stack-actions">
                                 <div class="btn-group" role="group">
                                     <a href="{{ route('cartridges.show', $cartridge) }}"
                                        class="btn btn-sm btn-outline-primary" title="Просмотр">
@@ -185,18 +185,6 @@
     </div>
 </div>
 @endif
-
-@push('styles')
-<style>
-.pagination {
-    margin: 0;
-}
-.page-item.active .page-link {
-    background-color: #007bff;
-    border-color: #007bff;
-}
-</style>
-@endpush
 
 @push('scripts')
 @if(in_array(auth()->user()->role, ['admin', 'warehouse_keeper']))

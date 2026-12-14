@@ -67,9 +67,18 @@
                 margin-bottom: 0.25rem;
             }
 
+            /* 16px, not smaller: iOS Safari zooms the whole page in when a
+               focused field has a smaller font, which then looks like the
+               page is wider than the screen. */
             .form-control, .form-select {
-                font-size: 0.875rem;
+                font-size: 1rem;
                 padding: 0.5rem;
+            }
+
+            /* Keep room for the dropdown arrow, or the selected text runs
+               underneath it. */
+            .form-select {
+                padding-right: 2.25rem;
             }
 
             .btn {
@@ -109,6 +118,8 @@
             }
         }
     </style>
+
+    @stack('styles')
 </head>
 <body class="bg-gray-50 font-sans antialiased" x-data="{ sidebarOpen: false }">
     <div class="flex min-h-screen">
@@ -229,6 +240,18 @@
                         <i class="bi bi-journal-text"></i>
                         Журнал робіт
                     </a>
+
+                    <a href="{{ route('admin-notes.index') }}"
+                       class="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition {{ request()->routeIs('admin-notes.*') ? 'bg-white/10 text-white' : 'text-blue-100 hover:bg-white/10 hover:text-white' }}">
+                        <i class="bi bi-sticky"></i>
+                        Нотатки
+                    </a>
+
+                    <a href="{{ route('users.index') }}"
+                       class="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition {{ request()->routeIs('users.*') ? 'bg-white/10 text-white' : 'text-blue-100 hover:bg-white/10 hover:text-white' }}">
+                        <i class="bi bi-people"></i>
+                        Користувачі
+                    </a>
                     @endif
 
                     @if(Auth::user()->role === 'warehouse_keeper')
@@ -308,6 +331,12 @@
                         <i class="bi bi-journal-text"></i>
                         Журнал робіт
                     </a>
+
+                    <a href="{{ route('admin-notes.index') }}"
+                       class="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition {{ request()->routeIs('admin-notes.*') ? 'bg-white/10 text-white' : 'text-blue-100 hover:bg-white/10 hover:text-white' }}">
+                        <i class="bi bi-sticky"></i>
+                        Спільні нотатки
+                    </a>
                     @endif
                 </nav>
 
@@ -363,7 +392,7 @@
                 @if (session('success'))
                     <div x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)" x-transition
                          class="mb-4 flex items-start justify-between gap-2 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-                        <span>{{ session('success') }}</span>
+                        <span class="min-w-0">{{ session('success') }}</span>
                         <button type="button" @click="show = false" class="text-green-600 hover:text-green-800">
                             <i class="bi bi-x-lg"></i>
                         </button>
@@ -373,7 +402,7 @@
                 @if (session('error'))
                     <div x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)" x-transition
                          class="mb-4 flex items-start justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                        <span>{{ session('error') }}</span>
+                        <span class="min-w-0">{{ session('error') }}</span>
                         <button type="button" @click="show = false" class="text-red-600 hover:text-red-800">
                             <i class="bi bi-x-lg"></i>
                         </button>
@@ -383,7 +412,7 @@
                 @if ($errors->any())
                     <div x-data="{ show: true }" x-show="show" x-transition
                          class="mb-4 flex items-start justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                        <ul class="list-inside list-disc">
+                        <ul class="min-w-0 list-inside list-disc">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
                             @endforeach

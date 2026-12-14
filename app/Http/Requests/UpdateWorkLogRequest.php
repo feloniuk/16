@@ -16,10 +16,11 @@ class UpdateWorkLogRequest extends FormRequest
         return [
             'work_type' => 'required|in:inventory_transfer,cartridge_replacement,repair_sent,repair_returned,manual',
             'description' => 'required|string|max:1000',
-            'branch_id' => 'required|exists:branches,id',
-            'room_number' => 'required|string|max:50',
+            'branch_id' => 'nullable|exists:branches,id',
+            'room_number' => 'nullable|string|max:50',
             'performed_at' => 'required|date',
             'notes' => 'nullable|string|max:2000',
+            'status' => 'nullable|in:in_progress,done',
         ];
     }
 
@@ -37,6 +38,7 @@ class UpdateWorkLogRequest extends FormRequest
             'performed_at.required' => 'Вкажіть дату виконання',
             'performed_at.date' => 'Невірний формат дати',
             'notes.max' => 'Примітки не можуть бути більше 2000 символів',
+            'status.in' => 'Невірний статус роботи',
         ];
     }
 }

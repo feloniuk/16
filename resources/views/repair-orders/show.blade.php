@@ -92,7 +92,7 @@
             <!-- Таблиця обладнання -->
             <h5 class="mb-3">Обладнання для ремонту</h5>
             <div class="table-responsive mb-4">
-                <table class="table table-bordered align-middle">
+                <table class="table table-bordered align-middle table-stack">
                     <thead class="table-light">
                         <tr>
                             <th>Обладнання</th>
@@ -107,24 +107,24 @@
                     <tbody>
                         @forelse($repairOrder->items as $item)
                             <tr class="{{ $item->isReturned() ? 'table-success' : '' }}">
-                                <td>
+                                <td class="stack-title">
                                     <div class="fw-semibold">{{ $item->equipment->equipment_type }}</div>
                                     @if($item->equipment->brand || $item->equipment->model)
                                         <small class="text-muted">{{ implode(' ', array_filter([$item->equipment->brand, $item->equipment->model])) }}</small>
                                     @endif
                                 </td>
-                                <td><code class="small">{{ $item->equipment->inventory_number }}</code></td>
-                                <td>
+                                <td data-label="Інвент. №"><code class="small">{{ $item->equipment->inventory_number }}</code></td>
+                                <td data-label="Серійний №">
                                     @if($item->equipment->serial_number)
                                         <code class="small">{{ $item->equipment->serial_number }}</code>
                                     @else
                                         <span class="text-muted">—</span>
                                     @endif
                                 </td>
-                                <td><small>{{ $item->equipment->branch->name ?? '—' }}</small></td>
-                                <td>{{ $item->repair_description }}</td>
-                                <td class="fw-bold text-nowrap">{{ $item->formatted_cost }}</td>
-                                <td>
+                                <td data-label="Філія"><small>{{ $item->equipment->branch->name ?? '—' }}</small></td>
+                                <td class="stack-full" data-label="Причина ремонту">{{ $item->repair_description }}</td>
+                                <td class="fw-bold text-nowrap" data-label="Вартість">{{ $item->formatted_cost }}</td>
+                                <td data-label="Отримано">
                                     @if($item->isReturned())
                                         <span class="badge bg-success">Отримано</span>
                                         <div class="small text-muted mt-1">{{ $item->returned_at->format('d.m.Y') }}</div>
@@ -146,7 +146,7 @@
                         <tr class="table-light fw-bold">
                             <td colspan="5" class="text-end">Загальна вартість:</td>
                             <td class="text-nowrap">{{ number_format($repairOrder->total_cost, 2, ',', ' ') }} грн</td>
-                            <td></td>
+                            <td class="stack-hide"></td>
                         </tr>
                     </tfoot>
                 </table>

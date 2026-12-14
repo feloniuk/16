@@ -6,7 +6,13 @@
 <div class="row">
     <div class="col-md-8 offset-md-2">
         <div class="stats-card p-4">
-            <h4 class="mb-4">Редагувати запис #{{ $workLog->id }}</h4>
+            <h4 class="mb-2">Редагувати запис #{{ $workLog->id }}</h4>
+            <p class="text-muted small mb-4">
+                <i class="bi bi-person"></i> Автор: {{ $workLog->user?->name ?? '-' }}
+                @if($workLog->source === 'telegram')
+                    <span class="badge bg-info text-dark"><i class="bi bi-telegram"></i> Telegram</span>
+                @endif
+            </p>
 
             <form method="POST" action="{{ route('work-logs.update', $workLog) }}">
                     @csrf
@@ -40,9 +46,14 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="branch_id" class="form-label">Філіал <span class="text-danger">*</span></label>
-                                <select name="branch_id" id="branch_id" class="form-select @error('branch_id') is-invalid @enderror" required>
-                                    <option value="">Оберіть філіал</option>
+                                <label for="branch_id" class="form-label">Філіал</label>
+                                <select name="branch_id" id="branch_id" class="form-select @error('branch_id') is-invalid @enderror">
+                                    <option value="">Без філіалу</option>
+                                    @if($workLog->branch && ! $branches->contains('id', $workLog->branch_id))
+                                        <option value="{{ $workLog->branch_id }}" {{ old('branch_id', $workLog->branch_id) == $workLog->branch_id ? 'selected' : '' }}>
+                                            {{ $workLog->branch->name }} (неактивний)
+                                        </option>
+                                    @endif
                                     @foreach($branches as $branch)
                                         <option value="{{ $branch->id }}" {{ old('branch_id', $workLog->branch_id) == $branch->id ? 'selected' : '' }}>
                                             {{ $branch->name }}
@@ -57,9 +68,9 @@
 
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="room_number" class="form-label">Номер кабінету <span class="text-danger">*</span></label>
+                                <label for="room_number" class="form-label">Номер кабінету</label>
                                 <input type="text" name="room_number" id="room_number" class="form-control @error('room_number') is-invalid @enderror"
-                                       placeholder="Наприклад: 101, каб. 5" maxlength="50" value="{{ old('room_number', $workLog->room_number) }}" required>
+                                       placeholder="Наприклад: 101, каб. 5" maxlength="50" value="{{ old('room_number', $workLog->room_number) }}">
                                 @error('room_number')
                                     <div class="invalid-feedback d-block">{{ $message }}</div>
                                 @enderror
@@ -72,6 +83,20 @@
                         <input type="date" name="performed_at" id="performed_at" class="form-control @error('performed_at') is-invalid @enderror"
                                value="{{ old('performed_at', $workLog->performed_at->toDateString()) }}" required>
                         @error('performed_at')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="status" class="form-label">Статус</label>
+                        <select name="status" id="status" class="form-select @error('status') is-invalid @enderror">
+                            <option value="done" {{ old('status', $workLog->status ?? 'done') == 'done' ? 'selected' : '' }}>Виконано</option>
+                            <option value="in_progress" {{ old('status', $workLog->status) == 'in_progress' ? 'selected' : '' }}>В процесі</option>
+                        </select>
+                        @if($workLog->completed_at)
+                            <small class="form-text text-muted">Завершено: {{ $workLog->completed_at->format('d.m.Y H:i') }}</small>
+                        @endif
+                        @error('status')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
                     </div>

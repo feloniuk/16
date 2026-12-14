@@ -80,7 +80,7 @@
             <!-- Таблиця -->
             @if($repairOrders->count() > 0)
                 <div class="table-responsive">
-                    <table class="table table-hover">
+                    <table class="table table-hover table-stack">
                         <thead class="table-light">
                             <tr>
                                 <th>Номер</th>
@@ -100,7 +100,7 @@
                                     $totalCount = $order->items_count;
                                 @endphp
                                 <tr>
-                                    <td>
+                                    <td class="stack-title">
                                         <a href="{{ route('repair-orders.show', $order) }}" class="fw-semibold text-decoration-none">
                                             {{ $order->order_number }}
                                         </a>
@@ -124,28 +124,28 @@
                                             <div class="small text-muted">{{ Str::limit($order->description, 40) }}</div>
                                         @endif
                                     </td>
-                                    <td>{!! $order->status_badge !!}</td>
-                                    <td>
+                                    <td data-label="Статус">{!! $order->status_badge !!}</td>
+                                    <td data-label="Позицій">
                                         <span class="badge bg-info">{{ $totalCount }}</span>
                                     </td>
-                                    <td class="text-nowrap">
+                                    <td class="text-nowrap" data-label="Сума">
                                         @if($order->total_cost > 0)
                                             {{ number_format($order->total_cost, 2, ',', ' ') }} грн
                                         @else
                                             <span class="text-muted">—</span>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td data-label="Майстер">
                                         <small>{{ $order->repairMaster->name ?? '—' }}</small>
                                     </td>
-                                    <td class="text-nowrap">
+                                    <td class="text-nowrap" data-label="Відправлено">
                                         @if($order->sent_date)
                                             <small>{{ $order->sent_date->format('d.m.Y') }}</small>
                                         @else
                                             <span class="text-muted">—</span>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td data-label="Повернення">
                                         @if($returnedCount > 0)
                                             <span class="badge {{ $returnedCount === $totalCount ? 'bg-success' : 'bg-warning text-dark' }}">
                                                 {{ $returnedCount }}/{{ $totalCount }}
@@ -156,7 +156,7 @@
                                             <span class="text-muted">—</span>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td class="stack-actions">
                                         <div class="btn-group btn-group-sm" role="group">
                                             <a href="{{ route('repair-orders.show', $order) }}" class="btn btn-outline-primary"
                                                title="Переглянути">

@@ -76,6 +76,17 @@
                     </div>
 
                     <div class="mb-3">
+                        <label for="status" class="form-label">Статус</label>
+                        <select name="status" id="status" class="form-select @error('status') is-invalid @enderror">
+                            <option value="done" {{ old('status', 'done') == 'done' ? 'selected' : '' }}>Виконано</option>
+                            <option value="in_progress" {{ old('status') == 'in_progress' ? 'selected' : '' }}>В процесі</option>
+                        </select>
+                        @error('status')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="mb-3">
                         <label for="notes" class="form-label">Примітки</label>
                         <textarea name="notes" id="notes" class="form-control @error('notes') is-invalid @enderror"
                                   rows="3" placeholder="Додаткова інформація..." maxlength="2000">{{ old('notes') }}</textarea>

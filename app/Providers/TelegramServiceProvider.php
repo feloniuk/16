@@ -2,12 +2,18 @@
 
 namespace App\Providers;
 
+use App\Models\User;
+use App\Observers\UserObserver;
 use App\Services\Telegram\CallbackHandler;
+use App\Services\Telegram\CommandMenuService;
+use App\Services\Telegram\CommandMenuSynchronizer;
 use App\Services\Telegram\Handlers\AdminPanelHandler;
 use App\Services\Telegram\Handlers\CartridgeHandler;
 use App\Services\Telegram\Handlers\InventoryHandler;
+use App\Services\Telegram\Handlers\NotesHandler;
 use App\Services\Telegram\Handlers\OnboardingHandler;
 use App\Services\Telegram\Handlers\RepairHandler;
+use App\Services\Telegram\Handlers\WorkJournalHandler;
 use App\Services\Telegram\KeyboardService;
 use App\Services\Telegram\MessageCacheService;
 use App\Services\Telegram\MessageHandler;
@@ -15,6 +21,8 @@ use App\Services\Telegram\ReplyKeyboardService;
 use App\Services\Telegram\StateManager;
 use App\Services\Telegram\TelegramProfileService;
 use App\Services\Telegram\TelegramService;
+use Illuminate\Routing\Events\RouteMatched;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class TelegramServiceProvider extends ServiceProvider
@@ -32,6 +40,14 @@ class TelegramServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(StateManager::class);
+
+        $this->app->singleton(CommandMenuService::class, function ($app) {
+            return new CommandMenuService($app->make(TelegramService::class));
+        });
+
+        $this->app->singleton(CommandMenuSynchronizer::class, function ($app) {
+            return new CommandMenuSynchronizer;
+        });
 
         // Сервис клавиатур зависит от TelegramService
         $this->app->singleton(KeyboardService::class, function ($app) {
@@ -85,6 +101,24 @@ class TelegramServiceProvider extends ServiceProvider
             );
         });
 
+        $this->app->singleton(WorkJournalHandler::class, function ($app) {
+            return new WorkJournalHandler(
+                $app->make(TelegramService::class),
+                $app->make(StateManager::class),
+                $app->make(KeyboardService::class),
+                $app->make(TelegramProfileService::class)
+            );
+        });
+
+        $this->app->singleton(NotesHandler::class, function ($app) {
+            return new NotesHandler(
+                $app->make(TelegramService::class),
+                $app->make(StateManager::class),
+                $app->make(KeyboardService::class),
+                $app->make(TelegramProfileService::class)
+            );
+        });
+
         // Главные обработчики
         $this->app->singleton(CallbackHandler::class, function ($app) {
             return new CallbackHandler(
@@ -96,7 +130,9 @@ class TelegramServiceProvider extends ServiceProvider
                 $app->make(InventoryHandler::class),
                 $app->make(OnboardingHandler::class),
                 $app->make(AdminPanelHandler::class),
-                $app->make(TelegramProfileService::class)
+                $app->make(TelegramProfileService::class),
+                $app->make(WorkJournalHandler::class),
+                $app->make(NotesHandler::class)
             );
         });
 
@@ -111,7 +147,9 @@ class TelegramServiceProvider extends ServiceProvider
                 $app->make(InventoryHandler::class),
                 $app->make(OnboardingHandler::class),
                 $app->make(AdminPanelHandler::class),
-                $app->make(TelegramProfileService::class)
+                $app->make(TelegramProfileService::class),
+                $app->make(WorkJournalHandler::class),
+                $app->make(NotesHandler::class)
             );
         });
     }
@@ -121,6 +159,14 @@ class TelegramServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        User::observe(UserObserver::class);
+
+        Event::listen(RouteMatched::class, function (): void {
+            $this->app->make(CommandMenuSynchronizer::class)->httpRequestStarted();
+        });
+
+        $this->app->terminating(function (): void {
+            $this->app->make(CommandMenuSynchronizer::class)->flush();
+        });
     }
 }

@@ -231,7 +231,7 @@
                 <p class="text-muted">Немає даних</p>
             @else
                 <div class="table-responsive">
-                    <table class="table table-sm">
+                    <table class="table table-sm table-stack">
                         <thead>
                             <tr>
                                 <th>Кабінет</th>
@@ -242,13 +242,13 @@
                         <tbody>
                             @foreach($recentRepairs as $repair)
                                 <tr>
-                                    <td>{{ $repair->room_number }}</td>
-                                    <td>
+                                    <td class="stack-title">{{ $repair->room_number }}</td>
+                                    <td data-label="Статус">
                                         <span class="badge bg-{{ $repair->status === 'виконана' ? 'success' : ($repair->status === 'в_роботі' ? 'info' : 'warning') }}">
                                             {{ $repair->status }}
                                         </span>
                                     </td>
-                                    <td class="text-end">{{ $repair->created_at->format('d.m.Y H:i') }}</td>
+                                    <td class="text-end" data-label="Дата">{{ $repair->created_at->format('d.m.Y H:i') }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

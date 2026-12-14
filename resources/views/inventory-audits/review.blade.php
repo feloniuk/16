@@ -86,7 +86,7 @@
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0 align-middle">
+                    <table class="table table-hover mb-0 align-middle table-stack">
                         <thead class="table-light">
                             <tr>
                                 <th width="13%">Статус</th>
@@ -104,14 +104,14 @@
                                     [$badgeClass, $badgeText] = $typeBadges[$row['type']];
                                 @endphp
                                 <tr @if($row['type'] === Audit::TYPE_OK) x-show="!onlyDiff" @endif>
-                                    <td><span class="badge {{ $badgeClass }}">{{ $badgeText }}</span></td>
-                                    <td>
+                                    <td data-label="Статус"><span class="badge {{ $badgeClass }}">{{ $badgeText }}</span></td>
+                                    <td class="stack-full" data-label="Знайдено при обході">
                                         <strong>{{ $item->equipment_type }}</strong> × {{ $item->quantity }}
                                         <div class="small text-muted">
                                             {{ $describe($item) }}
                                         </div>
                                     </td>
-                                    <td>
+                                    <td class="stack-full" data-label="Запис у системі">
                                         @if($record)
                                             <a href="{{ route('inventory.show', $record) }}" target="_blank">{{ $record->equipment_type }}</a> × {{ $record->quantity }}
                                             <div class="small text-muted">
@@ -126,7 +126,7 @@
                                             <span class="text-muted">—</span>
                                         @endif
                                     </td>
-                                    <td class="small">
+                                    <td class="small stack-full" data-label="Відмінності">
                                         @if(count($row['suggestions']) > 0)
                                             <div class="text-muted">
                                                 <i class="bi bi-info-circle"></i> такий самий інв. № уже має {{ $row['suggestions'][0]->equipment_type }}
@@ -144,7 +144,7 @@
                                             @endif
                                         @endforelse
                                     </td>
-                                    <td>
+                                    <td class="stack-full" data-label="Що зробити">
                                         @if($row['type'] === Audit::TYPE_OK)
                                             <span class="text-muted">Без змін</span>
                                         @else
@@ -184,19 +184,19 @@
                             @foreach($roomComparison['missing'] as $missing)
                                 @php $record = $missing['record']; @endphp
                                 <tr :class="isTaken({{ $record->id }}) ? 'opacity-50' : ''">
-                                    <td>
+                                    <td data-label="Статус">
                                         <span class="badge bg-danger" x-show="!isTaken({{ $record->id }})">Не знайдено</span>
                                         <span class="badge bg-secondary" x-show="isTaken({{ $record->id }})" x-cloak>Зіставлено вручну</span>
                                     </td>
-                                    <td><span class="text-muted">—</span></td>
-                                    <td>
+                                    <td class="stack-hide" data-label="Знайдено при обході"><span class="text-muted">—</span></td>
+                                    <td class="stack-full" data-label="Запис у системі">
                                         <a href="{{ route('inventory.show', $record) }}" target="_blank">{{ $record->equipment_type }}</a> × {{ $record->quantity }}
                                         <div class="small text-muted">
                                             {{ $describe($record) }}
                                         </div>
                                     </td>
-                                    <td class="small text-muted">числиться, але в кабінеті не відмічено</td>
-                                    <td>
+                                    <td class="small text-muted stack-full" data-label="Відмінності">числиться, але в кабінеті не відмічено</td>
+                                    <td class="stack-full" data-label="Що зробити">
                                         <select class="form-select form-select-sm" x-model="decisions['{{ $missing['key'] }}']" :disabled="isTaken({{ $record->id }})">
                                             <option value="{{ Audit::ACTION_KEEP }}">Залишити як є</option>
                                             <option value="{{ Audit::ACTION_REMOVE }}">Обнулити кількість (не знайдено)</option>
@@ -207,9 +207,9 @@
 
                             @foreach($roomComparison['moved_away'] as $moved)
                                 <tr class="table-light">
-                                    <td><span class="badge bg-secondary">Знайдено деінде</span></td>
-                                    <td><span class="text-muted">—</span></td>
-                                    <td>
+                                    <td data-label="Статус"><span class="badge bg-secondary">Знайдено деінде</span></td>
+                                    <td class="stack-hide" data-label="Знайдено при обході"><span class="text-muted">—</span></td>
+                                    <td class="stack-full" data-label="Запис у системі">
                                         {{ $moved['record']->equipment_type }}
                                         @if($moved['record']->inventory_number)
                                             <span class="small text-muted">· інв. {{ $moved['record']->inventory_number }}</span>

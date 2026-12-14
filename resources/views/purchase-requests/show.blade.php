@@ -58,11 +58,11 @@
             
             <h5 class="mb-3">Товари для закупівлі</h5>
             <div class="table-responsive">
-                <table class="table table-striped">
-                    <thead>
+                <table class="table table-striped table-stack">
+                    <thead @if(in_array(Auth::user()->role, ['admin', 'warehouse_keeper'])) class="stack-head" @endif>
                         <tr>
                             @if(in_array(Auth::user()->role, ['admin', 'warehouse_keeper']))
-                                <th width="4%"><input type="checkbox" id="selectAllCheckbox" onchange="toggleAllCheckboxes()"></th>
+                                <th width="4%" data-label="Вибрати всі"><input type="checkbox" id="selectAllCheckbox" onchange="toggleAllCheckboxes()"></th>
                             @endif
                             <th width="5%">№</th>
                             <th>Назва товару</th>
@@ -77,34 +77,34 @@
                         @foreach($purchaseRequest->items as $index => $item)
                         <tr>
                             @if(in_array(Auth::user()->role, ['admin', 'warehouse_keeper']))
-                                <td>
+                                <td data-label="Вибрати">
                                     <input type="checkbox" class="item-checkbox" data-item-index="{{ $index }}" data-item-id="{{ $item->id }}" data-item-name="{{ $item->item_name }}" onchange="updateReceiveButtonVisibility()">
                                 </td>
                             @endif
-                            <td>{{ $index + 1 }}</td>
-                            <td>
+                            <td class="stack-hide">{{ $index + 1 }}</td>
+                            <td class="stack-title">
                                 <strong>{{ $item->item_name }}</strong>
                                 @if($item->specifications)
                                     <br><small class="text-muted">{{ $item->specifications }}</small>
                                 @endif
                             </td>
-                            <td>
+                            <td data-label="Код">
                                 @if($item->item_code)
                                     <code>{{ $item->item_code }}</code>
                                 @else
                                     <span class="text-muted">-</span>
                                 @endif
                             </td>
-                            <td><span class="badge bg-info">{{ $item->quantity }}</span></td>
-                            <td>{{ $item->unit }}</td>
-                            <td>
+                            <td data-label="Кількість"><span class="badge bg-info">{{ $item->quantity }}</span></td>
+                            <td data-label="Одиниця">{{ $item->unit }}</td>
+                            <td data-label="Очікувана ціна">
                                 @if($item->estimated_price)
                                     {{ number_format($item->estimated_price, 2) }} грн
                                 @else
                                     <span class="text-muted">-</span>
                                 @endif
                             </td>
-                            <td>
+                            <td data-label="Сума">
                                 @if($item->estimated_price)
                                     <strong>{{ number_format($item->total, 2) }} грн</strong>
                                 @else
@@ -259,7 +259,7 @@
             </div>
             <div class="modal-body">
                 <div class="table-responsive">
-                    <table class="table table-sm">
+                    <table class="table table-sm table-stack">
                         <thead>
                             <tr>
                                 <th>Позиція</th>
@@ -499,16 +499,16 @@ function processReceiveItems(itemsWithResults) {
         }
 
         row.innerHTML = `
-            <td>
+            <td class="stack-title">
                 <strong>${itemData.name}</strong>
             </td>
-            <td>
+            <td data-label="Замовлено">
                 <span class="badge bg-info">${itemData.quantity} ${itemData.unit}</span>
             </td>
-            <td>
+            <td data-label="Факт (шт)">
                 <input type="number" class="form-control form-control-sm receive-quantity" value="${itemData.quantity}" min="1" data-item-id="${itemData.id}">
             </td>
-            <td>
+            <td class="stack-full" data-label="Склад">
                 ${warehouseHTML}
             </td>
         `;

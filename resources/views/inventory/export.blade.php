@@ -197,7 +197,7 @@
         <div class="stats-card p-4">
             <h5 class="mb-3">Статистика по філіям</h5>
             <div class="table-responsive">
-                <table class="table table-sm">
+                <table class="table table-sm table-stack">
                     <thead>
                         <tr>
                             <th>Філія</th>
@@ -209,10 +209,10 @@
                     <tbody>
                         @foreach($branchStats as $branch)
                         <tr>
-                            <td>{{ $branch->name }}</td>
-                            <td><span class="badge bg-primary">{{ $branch->inventory_count }}</span></td>
-                            <td><span class="badge bg-info">{{ $branch->printers_count }}</span></td>
-                            <td>
+                            <td class="stack-title">{{ $branch->name }}</td>
+                            <td data-label="Загалом обладнання"><span class="badge bg-primary">{{ $branch->inventory_count }}</span></td>
+                            <td data-label="Принтери/МФУ/Сканери"><span class="badge bg-info">{{ $branch->printers_count }}</span></td>
+                            <td class="stack-actions">
                                 <a href="{{ route('inventory.export.branch', ['branch_id' => $branch->id]) }}" 
                                    class="btn btn-sm btn-outline-success">
                                     <i class="bi bi-download"></i> Експорт

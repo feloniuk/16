@@ -178,7 +178,7 @@
     <div class="card-body p-0">
         @if($inventory->count() > 0)
             <div class="table-responsive">
-                <table class="table table-hover table-sm mb-0">
+                <table class="table table-hover table-sm mb-0 table-stack">
                     <thead class="table-light">
                         <tr>
                             <th class="d-none d-md-table-cell" style="width: 100px;">Інв. №</th>
@@ -194,13 +194,13 @@
                     <tbody>
                         @foreach($inventory as $item)
                         <tr>
-                            <td class="d-none d-md-table-cell">
+                            <td class="d-none d-md-table-cell" data-label="Інв. №">
                                 <code class="d-block" style="font-size: 0.75rem;">{{ $item->inventory_number }}</code>
                             </td>
-                            <td class="d-none d-lg-table-cell">
+                            <td class="d-none d-lg-table-cell" data-label="Код балансу">
                                 <small class="text-muted">{{ Str::limit($item->balance_code, 20) }}</small>
                             </td>
-                            <td>
+                            <td class="stack-title">
                                 <div>
                                     <strong class="d-block">{{ $item->equipment_type }}</strong>
                                     @if($item->brand || $item->model)
@@ -209,22 +209,22 @@
                                     @if($item->serial_number)
                                         <small class="text-muted d-block d-md-none">S/N: {{ Str::limit($item->serial_number, 15) }}</small>
                                     @endif
-                                    <small class="text-muted d-md-none">{{ $item->branch->name }}, каб. {{ $item->room_number }}</small>
+                                    <small class="text-muted d-md-none stack-hide">{{ $item->branch->name }}, каб. {{ $item->room_number }}</small>
                                 </div>
                             </td>
-                            <td class="d-none d-md-table-cell">
+                            <td class="d-none d-md-table-cell" data-label="Філія">
                                 <small class="badge bg-light text-dark">{{ $item->branch->name }}</small>
                             </td>
-                            <td class="d-none d-lg-table-cell">
+                            <td class="d-none d-lg-table-cell" data-label="Кабінет">
                                 <small>{{ $item->room_number }}</small>
                             </td>
-                            <td class="text-center">
+                            <td class="text-center" data-label="К-сть">
                                 <span class="badge bg-primary">{{ $item->quantity }}</span>
                             </td>
-                            <td class="d-none d-md-table-cell">
+                            <td class="d-none d-md-table-cell" data-label="Од.">
                                 <small>{{ $item->unit }}</small>
                             </td>
-                            <td>
+                            <td class="stack-actions">
                                 <div class="btn-group btn-group-sm" role="group">
                                     <a href="{{ route('inventory.show', $item) }}"
                                        class="btn btn-outline-primary" title="Перегляд">
@@ -280,7 +280,7 @@
         <div class="stats-card p-4">
             <h5 class="mb-3">Топ-10 найменувань</h5>
             <div class="table-responsive">
-                <table class="table table-sm">
+                <table class="table table-sm table-stack">
                     <thead>
                         <tr>
                             <th>Найменування</th>
@@ -292,14 +292,14 @@
                     <tbody>
                         @foreach($equipmentStats->take(10) as $stat)
                         <tr>
-                            <td>
+                            <td class="stack-title">
                                 <a href="{{ route('inventory.index', ['equipment_type' => $stat->equipment_type]) }}">
                                     {{ $stat->equipment_type }}
                                 </a>
                             </td>
-                            <td><small class="text-muted">{{ Str::limit($stat->balance_code, 30) }}</small></td>
-                            <td><span class="badge bg-info">{{ $stat->count }}</span></td>
-                            <td><span class="badge bg-primary">{{ $stat->total_qty }}</span></td>
+                            <td data-label="Код балансу"><small class="text-muted">{{ Str::limit($stat->balance_code, 30) }}</small></td>
+                            <td data-label="Позицій"><span class="badge bg-info">{{ $stat->count }}</span></td>
+                            <td data-label="Загальна к-сть"><span class="badge bg-primary">{{ $stat->total_qty }}</span></td>
                         </tr>
                         @endforeach
                     </tbody>
@@ -317,20 +317,6 @@
 <style>
 .table td {
     vertical-align: middle;
-}
-.btn-group-sm .btn {
-    padding: 0.25rem 0.5rem;
-    font-size: 0.875rem;
-}
-code {
-    font-size: 0.9em;
-}
-.pagination {
-    margin: 0;
-}
-.page-item.active .page-link {
-    background-color: #007bff;
-    border-color: #007bff;
 }
 .advanced-filter-row {
     margin-bottom: 10px;

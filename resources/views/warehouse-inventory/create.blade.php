@@ -1,206 +1,164 @@
+{{-- resources/views/warehouse-inventory/create.blade.php --}}
 @extends('layouts.app')
 
-@section('title', 'Додати обладнання')
+@section('title', 'Нова інвентаризація')
 
 @section('content')
+@php
+    $selectedItemIds = collect(old('items', []))->map(fn ($id) => (int) $id)->all();
+    $scope = old('scope', 'selected');
+@endphp
 <div class="row justify-content-center">
     <div class="col-lg-10">
-        <div class="stats-card p-4">
-            <div class="mb-4 d-flex justify-content-between align-items-center">
-                <div>
-                    <h4>Додати нове обладнання</h4>
-                    <p class="text-muted mb-0">Заповніть форму для додавання обладнання в інвентар</p>
-                </div>
-                <div class="btn-group" role="group">
-                    <input type="radio" class="btn-check" name="mode" id="mode-single" checked>
-                    <label class="btn btn-outline-primary" for="mode-single" onclick="switchMode('single')">
-                        <i class="bi bi-file-earmark-plus"></i> Одиночне
-                    </label>
-                    
-                    <input type="radio" class="btn-check" name="mode" id="mode-bulk">
-                    <label class="btn btn-outline-primary" for="mode-bulk" onclick="switchMode('bulk')">
-                        <i class="bi bi-files"></i> Масове
-                    </label>
-                </div>
+        <div class="stats-card p-3 p-md-4">
+            <div class="mb-4">
+                <h4>Нова інвентаризація</h4>
+                <p class="text-muted mb-0">Оберіть позиції для перевірки. Фактичну кількість ви вкажете на наступному кроці.</p>
             </div>
-            
-            <!-- Одиночне додавання -->
-            <form method="POST" action="{{ route('inventory.store') }}" id="single-form">
-                @csrf
-                
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label for="branch_id" class="form-label">Філія <span class="text-danger">*</span></label>
-                        <select name="branch_id" id="branch_id" class="form-select @error('branch_id') is-invalid @enderror" required>
-                            <option value="">Оберіть філію</option>
-                            @foreach($branches as $branch)
-                                <option value="{{ $branch->id }}" {{ old('branch_id') == $branch->id ? 'selected' : '' }}>
-                                    {{ $branch->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('branch_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    
-                    <div class="col-md-6">
-                        <label for="room_number" class="form-label">Номер кабінету <span class="text-danger">*</span></label>
-                        <input type="text" name="room_number" id="room_number" 
-                               class="form-control @error('room_number') is-invalid @enderror" 
-                               value="{{ old('room_number') }}" required>
-                        @error('room_number')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    
-                    <div class="col-md-6">
-                        <label for="equipment_type" class="form-label">Тип обладнання <span class="text-danger">*</span></label>
-                        <input type="text" name="equipment_type" id="equipment_type" 
-                               class="form-control @error('equipment_type') is-invalid @enderror" 
-                               value="{{ old('equipment_type') }}" 
-                               placeholder="Наприклад: Комп'ютер, Принтер, Монітор" required>
-                        @error('equipment_type')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    
-                    <div class="col-md-6">
-                        <label for="inventory_number" class="form-label">Інвентарний номер <span class="text-danger">*</span></label>
-                        <input type="text" name="inventory_number" id="inventory_number" 
-                               class="form-control @error('inventory_number') is-invalid @enderror" 
-                               value="{{ old('inventory_number') }}" required>
-                        @error('inventory_number')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    
-                    <div class="col-md-6">
-                        <label for="brand" class="form-label">Бренд</label>
-                        <input type="text" name="brand" id="brand" 
-                               class="form-control @error('brand') is-invalid @enderror" 
-                               value="{{ old('brand') }}" placeholder="HP, Dell, Lenovo...">
-                        @error('brand')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    
-                    <div class="col-md-6">
-                        <label for="model" class="form-label">Модель</label>
-                        <input type="text" name="model" id="model" 
-                               class="form-control @error('model') is-invalid @enderror" 
-                               value="{{ old('model') }}">
-                        @error('model')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    
-                    <div class="col-12">
-                        <label for="serial_number" class="form-label">Серійний номер</label>
-                        <input type="text" name="serial_number" id="serial_number" 
-                               class="form-control @error('serial_number') is-invalid @enderror" 
-                               value="{{ old('serial_number') }}">
-                        @error('serial_number')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    
-                    <div class="col-12">
-                        <label for="notes" class="form-label">Примітки</label>
-                        <textarea name="notes" id="notes" rows="3" 
-                                  class="form-control @error('notes') is-invalid @enderror" 
-                                  placeholder="Додаткова інформація про обладнання">{{ old('notes') }}</textarea>
-                        @error('notes')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
-                
-                <div class="d-flex justify-content-between mt-4">
-                    <a href="{{ route('inventory.index') }}" class="btn btn-outline-secondary">
-                        <i class="bi bi-arrow-left"></i> Скасувати
-                    </a>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="bi bi-save"></i> Зберегти
-                    </button>
-                </div>
-            </form>
 
-            <!-- Масове додавання -->
-            <form method="POST" action="{{ route('inventory.store-bulk') }}" id="bulk-form" style="display: none;">
+            @if($errors->any())
+                <div class="alert alert-danger">
+                    <ul class="mb-0 ps-3">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <form method="POST" action="{{ route('warehouse-inventory.store') }}" id="inventoryCreateForm">
                 @csrf
-                
+                {{-- Перші поля форми: навіть якщо сервер обріже завелику форму, вони дійдуть і обрізання буде помічено. --}}
+                <input type="hidden" name="selected_count" id="selectedCountField" value="" disabled>
+                <input type="hidden" name="items_json" id="itemsJsonField" value="" disabled>
+                <input type="hidden" name="with_archived" value="{{ $withArchived ? 1 : 0 }}">
+
                 <div class="row g-3 mb-4">
-                    <div class="col-md-6">
-                        <label for="bulk_branch_id" class="form-label">Філія <span class="text-danger">*</span></label>
-                        <select name="branch_id" id="bulk_branch_id" class="form-select" required>
-                            <option value="">Оберіть філію</option>
-                            @foreach($branches as $branch)
-                                <option value="{{ $branch->id }}">{{ $branch->name }}</option>
-                            @endforeach
-                        </select>
+                    <div class="col-md-4">
+                        <label for="inventory_date" class="form-label">Дата проведення <span class="text-danger">*</span></label>
+                        <input type="date" name="inventory_date" id="inventory_date"
+                               class="form-control @error('inventory_date') is-invalid @enderror"
+                               value="{{ old('inventory_date', now()->toDateString()) }}" required>
                     </div>
-                    
-                    <div class="col-md-6">
-                        <label for="bulk_room_number" class="form-label">Номер кабінету <span class="text-danger">*</span></label>
-                        <input type="text" name="room_number" id="bulk_room_number" 
-                               class="form-control" required>
+                    <div class="col-md-8">
+                        <label for="notes" class="form-label">Примітки</label>
+                        <textarea name="notes" id="notes" rows="1"
+                                  class="form-control @error('notes') is-invalid @enderror"
+                                  placeholder="Додаткові примітки до інвентаризації...">{{ old('notes') }}</textarea>
                     </div>
                 </div>
 
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="mb-0">Список обладнання</h5>
-                    <button type="button" class="btn btn-sm btn-success" onclick="addBulkItem()">
-                        <i class="bi bi-plus-circle"></i> Додати позицію
-                    </button>
-                </div>
+                <fieldset class="mb-4">
+                    <legend class="form-label fs-6">Що перевіряємо</legend>
+                    <div class="d-flex flex-column gap-2">
+                        <label class="form-check mb-0">
+                            <input type="radio" class="form-check-input inventory-scope" name="scope" value="selected" @checked($scope === 'selected')>
+                            <span class="form-check-label">Обрані вручну позиції</span>
+                        </label>
+                        <label class="form-check mb-0">
+                            <input type="radio" class="form-check-input inventory-scope" name="scope" value="warehouse"
+                                   @checked($scope === 'warehouse') @disabled($warehouseCount === 0)>
+                            <span class="form-check-label">Увесь склад <span class="text-muted">({{ $warehouseCount }} поз.)</span></span>
+                        </label>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <label class="form-check mb-0">
+                                <input type="radio" class="form-check-input inventory-scope" name="scope" value="category"
+                                       @checked($scope === 'category') @disabled($warehouseCategories->isEmpty())>
+                                <span class="form-check-label">Категорія складу</span>
+                            </label>
+                            <select name="category" id="scopeCategory" class="form-select form-select-sm w-auto mw-100 @error('category') is-invalid @enderror"
+                                    aria-label="Категорія складу" @disabled($warehouseCategories->isEmpty())>
+                                @foreach($warehouseCategories as $categoryName => $categoryCount)
+                                    <option value="{{ $categoryName }}" @selected(old('category') === $categoryName)>{{ $categoryName }} ({{ $categoryCount }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-text">
+                        «Увесь склад» та «Категорія» формуються на сервері — це найнадійніший спосіб для великих переліків.
+                        Архівні найменування з нульовим залишком
+                        @if($withArchived)
+                            показано. <a href="{{ route('warehouse-inventory.create') }}">Сховати їх</a>
+                        @else
+                            не включаються@if($hiddenArchivedCount > 0) (приховано: {{ $hiddenArchivedCount }})@endif; архівні із залишком перевіряються завжди.
+                            @if($hiddenArchivedCount > 0)
+                                <a href="{{ route('warehouse-inventory.create', ['with_archived' => 1]) }}">Показати архівні</a>
+                            @endif
+                        @endif
+                    </div>
+                </fieldset>
 
-                <div id="bulk-items-container">
-                    <!-- Перша позиція за замовчуванням -->
-                    <div class="bulk-item card mb-3">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between mb-2">
-                                <h6 class="mb-0">Позиція #1</h6>
-                                <button type="button" class="btn btn-sm btn-danger" onclick="removeBulkItem(this)" style="display: none;">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </div>
-                            <div class="row g-3">
-                                <div class="col-md-4">
-                                    <label class="form-label">Тип обладнання <span class="text-danger">*</span></label>
-                                    <input type="text" name="items[0][equipment_type]" class="form-control" required>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">Інвентарний № <span class="text-danger">*</span></label>
-                                    <input type="text" name="items[0][inventory_number]" class="form-control" required>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">Бренд</label>
-                                    <input type="text" name="items[0][brand]" class="form-control">
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">Модель</label>
-                                    <input type="text" name="items[0][model]" class="form-control">
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">Серійний номер</label>
-                                    <input type="text" name="items[0][serial_number]" class="form-control">
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">Примітки</label>
-                                    <input type="text" name="items[0][notes]" class="form-control">
-                                </div>
-                            </div>
+                <div id="manualSelection">
+                <div class="row g-3 align-items-end mb-3">
+                    <div class="col-md-6">
+                        <label for="searchItems" class="form-label">Пошук позицій</label>
+                        <input type="text" id="searchItems" class="form-control" placeholder="Назва, код або філія...">
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="selectVisibleItems">
+                                Обрати показані
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="clearSelectedItems">
+                                Очистити
+                            </button>
+                            <span class="ms-md-auto">Обрано: <strong class="text-primary" id="selectedCount">0</strong></span>
                         </div>
                     </div>
                 </div>
 
-                <div class="d-flex justify-content-between mt-4">
-                    <a href="{{ route('inventory.index') }}" class="btn btn-outline-secondary">
+                @if($inventoryItems->isEmpty())
+                    <div class="text-center py-5">
+                        <i class="bi bi-box-seam fs-1 text-muted"></i>
+                        <h5 class="text-muted mt-3">Немає позицій для інвентаризації</h5>
+                    </div>
+                @else
+                    <div class="list-group inventory-create-list">
+                        @foreach($inventoryItems as $item)
+                            <label class="list-group-item d-flex align-items-start gap-2 inventory-create-row"
+                                   data-search="{{ mb_strtolower($item->equipment_type.' '.$item->inventory_number.' '.$item->brand.' '.$item->model.' '.$item->branch?->name.' '.$item->room_number) }}">
+                                <input type="checkbox" class="form-check-input flex-shrink-0 mt-1 inventory-create-checkbox"
+                                       name="items[]" value="{{ $item->id }}"
+                                       @checked(in_array($item->id, $selectedItemIds, true))>
+                                <span class="flex-grow-1 inventory-create-text">
+                                    <strong class="d-block">{{ $item->equipment_type }}</strong>
+                                    @if($item->inventory_number)
+                                        <code class="d-block">{{ $item->inventory_number }}</code>
+                                    @endif
+                                    @if($item->brand || $item->model)
+                                        <small class="text-muted d-block">{{ $item->brand }} {{ $item->model }}</small>
+                                    @endif
+                                    <span class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                                        <span class="badge {{ $item->isWarehouseItem() ? 'bg-warning' : 'bg-primary' }} text-wrap">
+                                            {{ $item->branch?->name ?? 'Без філії' }}
+                                        </span>
+                                        @if($item->room_number)
+                                            <small class="text-muted">каб. {{ $item->room_number }}</small>
+                                        @endif
+                                        @if($item->isArchived())
+                                            <span class="badge bg-secondary">Архів</span>
+                                        @endif
+                                    </span>
+                                </span>
+                                <span class="flex-shrink-0 text-end">
+                                    <span class="badge bg-info">{{ $item->quantity }}</span>
+                                    @if($item->unit)
+                                        <small class="text-muted d-block">{{ $item->unit }}</small>
+                                    @endif
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <p class="text-muted text-center py-3 mb-0 d-none" id="noItemsFound">За цим запитом нічого не знайдено</p>
+                @endif
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between gap-2 mt-4">
+                    <a href="{{ route('warehouse-inventory.index') }}" class="btn btn-outline-secondary">
                         <i class="bi bi-arrow-left"></i> Скасувати
                     </a>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="bi bi-save"></i> Зберегти всі
+                    <button type="submit" class="btn btn-primary" id="submitInventory" disabled>
+                        <i class="bi bi-clipboard-check"></i> Створити інвентаризацію
                     </button>
                 </div>
             </form>
@@ -209,99 +167,109 @@
 </div>
 @endsection
 
+@push('styles')
+<style>
+.inventory-create-list {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+.inventory-create-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+</style>
+@endpush
+
 @push('scripts')
 <script>
-let bulkItemCounter = 1;
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('inventoryCreateForm');
+    const rows = Array.from(document.querySelectorAll('.inventory-create-row'));
+    const checkboxes = Array.from(document.querySelectorAll('.inventory-create-checkbox'));
+    const scopeRadios = Array.from(document.querySelectorAll('.inventory-scope'));
+    const manualSelection = document.getElementById('manualSelection');
+    const scopeCategory = document.getElementById('scopeCategory');
+    const selectedCount = document.getElementById('selectedCount');
+    const selectedCountField = document.getElementById('selectedCountField');
+    const itemsJsonField = document.getElementById('itemsJsonField');
+    const submitButton = document.getElementById('submitInventory');
+    const searchInput = document.getElementById('searchItems');
+    const noItemsFound = document.getElementById('noItemsFound');
 
-function switchMode(mode) {
-    const singleForm = document.getElementById('single-form');
-    const bulkForm = document.getElementById('bulk-form');
-    
-    if (mode === 'single') {
-        singleForm.style.display = 'block';
-        bulkForm.style.display = 'none';
-    } else {
-        singleForm.style.display = 'none';
-        bulkForm.style.display = 'block';
+    function currentScope() {
+        const checked = scopeRadios.find(radio => radio.checked);
+        return checked ? checked.value : 'selected';
     }
-}
 
-function addBulkItem() {
-    const container = document.getElementById('bulk-items-container');
-    const itemCount = container.children.length;
-    
-    const newItem = document.createElement('div');
-    newItem.className = 'bulk-item card mb-3';
-    newItem.innerHTML = `
-        <div class="card-body">
-            <div class="d-flex justify-content-between mb-2">
-                <h6 class="mb-0">Позиція #${itemCount + 1}</h6>
-                <button type="button" class="btn btn-sm btn-danger" onclick="removeBulkItem(this)">
-                    <i class="bi bi-trash"></i>
-                </button>
-            </div>
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">Тип обладнання <span class="text-danger">*</span></label>
-                    <input type="text" name="items[${itemCount}][equipment_type]" class="form-control" required>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">Інвентарний № <span class="text-danger">*</span></label>
-                    <input type="text" name="items[${itemCount}][inventory_number]" class="form-control" required>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">Бренд</label>
-                    <input type="text" name="items[${itemCount}][brand]" class="form-control">
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">Модель</label>
-                    <input type="text" name="items[${itemCount}][model]" class="form-control">
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">Серійний номер</label>
-                    <input type="text" name="items[${itemCount}][serial_number]" class="form-control">
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">Примітки</label>
-                    <input type="text" name="items[${itemCount}][notes]" class="form-control">
-                </div>
-            </div>
-        </div>
-    `;
-    
-    container.appendChild(newItem);
-    
-    // Показуємо кнопку видалення для всіх позицій, якщо їх більше однієї
-    if (container.children.length > 1) {
-        container.querySelectorAll('.bulk-item .btn-danger').forEach(btn => {
-            btn.style.display = 'inline-block';
-        });
+    function checkedIds() {
+        return checkboxes.filter(checkbox => checkbox.checked).map(checkbox => Number(checkbox.value));
     }
-}
 
-function removeBulkItem(button) {
-    const container = document.getElementById('bulk-items-container');
-    const item = button.closest('.bulk-item');
-    
-    if (container.children.length > 1) {
-        item.remove();
-        
-        // Оновлюємо номери позицій
-        container.querySelectorAll('.bulk-item').forEach((item, index) => {
-            item.querySelector('h6').textContent = `Позиція #${index + 1}`;
-            
-            // Оновлюємо індекси в name атрибутах
-            item.querySelectorAll('input').forEach(input => {
-                const name = input.name;
-                input.name = name.replace(/items\[\d+\]/, `items[${index}]`);
-            });
+    function refresh() {
+        const scope = currentScope();
+        const count = checkedIds().length;
+        selectedCount.textContent = count;
+        manualSelection.classList.toggle('d-none', scope !== 'selected');
+        scopeCategory.disabled = scope !== 'category';
+        submitButton.disabled = scope === 'selected' && count === 0;
+    }
+
+    function restoreInputs() {
+        checkboxes.forEach(checkbox => { checkbox.disabled = false; });
+        selectedCountField.disabled = true;
+        itemsJsonField.disabled = true;
+        refresh();
+    }
+
+    searchInput.addEventListener('input', function () {
+        const term = this.value.trim().toLowerCase();
+        let visibleRows = 0;
+
+        rows.forEach(row => {
+            const matches = term === '' || row.dataset.search.includes(term);
+            row.classList.toggle('d-none', !matches);
+            row.classList.toggle('d-flex', matches);
+            if (matches) {
+                visibleRows++;
+            }
         });
-        
-        // Ховаємо кнопку видалення, якщо залишилась одна позиція
-        if (container.children.length === 1) {
-            container.querySelector('.btn-danger').style.display = 'none';
+
+        if (noItemsFound) {
+            noItemsFound.classList.toggle('d-none', visibleRows > 0);
         }
-    }
-}
+    });
+
+    document.getElementById('selectVisibleItems').addEventListener('click', function () {
+        rows.filter(row => !row.classList.contains('d-none')).forEach(row => {
+            row.querySelector('.inventory-create-checkbox').checked = true;
+        });
+        refresh();
+    });
+
+    document.getElementById('clearSelectedItems').addEventListener('click', function () {
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = false;
+        });
+        refresh();
+    });
+
+    /* Вибір іде одним JSON-полем: тисячі окремих items[] сервер міг би мовчки обрізати (max_input_vars). */
+    form.addEventListener('submit', function () {
+        const manual = currentScope() === 'selected';
+        const ids = checkedIds();
+
+        selectedCountField.disabled = !manual;
+        itemsJsonField.disabled = !manual;
+        selectedCountField.value = ids.length;
+        itemsJsonField.value = JSON.stringify(ids);
+        checkboxes.forEach(checkbox => { checkbox.disabled = true; });
+    });
+
+    window.addEventListener('pageshow', restoreInputs);
+    checkboxes.forEach(checkbox => checkbox.addEventListener('change', refresh));
+    scopeRadios.forEach(radio => radio.addEventListener('change', refresh));
+
+    refresh();
+});
 </script>
 @endpush

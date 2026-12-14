@@ -99,7 +99,7 @@
         <div class="text-muted small">
             <i class="bi bi-list-ul"></i> Позицій у заявці: <strong id="itemsCountBar">0</strong>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-nowrap gap-2">
             <a href="{{ route('writeoff-requests.show', $writeoffRequest) }}" class="btn btn-outline-secondary btn-lg">
                 Скасувати
             </a>
@@ -127,6 +127,17 @@
     align-items: center;
     gap: .75rem;
     border-radius: .5rem;
+    flex-wrap: wrap;
+}
+@media (max-width: 767.98px) {
+    .sticky-save-bar {
+        padding: .5rem .75rem;
+        gap: .5rem;
+    }
+    .sticky-save-bar .btn-lg {
+        padding: .375rem .75rem;
+        font-size: 1rem;
+    }
 }
 </style>
 @endpush
@@ -249,23 +260,23 @@ function renderMovementsTable(movements) {
             data-item-name="${escapeHtml(row.item_name)}"
             data-unit="${escapeHtml(row.unit)}"
             data-quantity="${row.total_quantity}">
-            <td><input type="checkbox" class="form-check-input movement-checkbox"
+            <td data-label="Вибрати"><input type="checkbox" class="form-check-input movement-checkbox"
                 data-inventory-id="${row.inventory_id}"
                 data-item-name="${escapeHtml(row.item_name)}"
                 data-unit="${escapeHtml(row.unit)}"
                 data-quantity="${row.total_quantity}"></td>
-            <td>${escapeHtml(row.item_name)}</td>
-            <td class="text-muted">${escapeHtml(row.unit)}</td>
-            <td>${row.total_quantity}</td>
-            <td><input type="number" class="form-control form-control-sm writeoff-qty" min="1" value="${row.total_quantity}" style="width:90px"></td>
+            <td class="stack-title">${escapeHtml(row.item_name)}</td>
+            <td class="text-muted" data-label="Од.">${escapeHtml(row.unit)}</td>
+            <td data-label="Видано">${row.total_quantity}</td>
+            <td data-label="К-сть для списання"><input type="number" class="form-control form-control-sm writeoff-qty" min="1" value="${row.total_quantity}" style="width:90px"></td>
         </tr>`).join('');
 
     return `
         <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0">
-                <thead class="table-light">
+            <table class="table table-sm table-hover mb-0 table-stack">
+                <thead class="table-light stack-head">
                     <tr>
-                        <th style="width:36px"><input type="checkbox" id="checkAll" class="form-check-input"></th>
+                        <th style="width:36px" data-label="Вибрати всі"><input type="checkbox" id="checkAll" class="form-check-input"></th>
                         <th>Найменування</th>
                         <th style="width:80px">Од.</th>
                         <th style="width:100px">Видано</th>

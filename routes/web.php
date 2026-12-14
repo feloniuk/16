@@ -1,6 +1,7 @@
 <?php
 
 // routes/web.php
+use App\Http\Controllers\AdminNoteController;
 use App\Http\Controllers\BranchAnalyticsController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CabinetController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\RepairOrderController;
 use App\Http\Controllers\RepairRequestController;
 use App\Http\Controllers\RepairTrackingController;
 use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\WarehouseController;
 use App\Http\Controllers\WarehouseInventoryController;
 use App\Http\Controllers\WorkLogController;
@@ -78,8 +80,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Только для администраторов
     Route::middleware('role:admin')->group(function () {
+        // Користувачі системи та Telegram-профілі
+        Route::resource('users', UserController::class)->except(['show', 'destroy']);
+        Route::patch('users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
+        Route::patch('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+        Route::patch('telegram-profiles/{telegramProfile}/toggle-ban', [UserController::class, 'toggleTelegramBan'])->name('telegram-profiles.toggle-ban');
+
+        // Нотатки адміністраторів (створення, редагування, видалення)
+        Route::post('admin-notes', [AdminNoteController::class, 'store'])->name('admin-notes.store');
+        Route::patch('admin-notes/{adminNote}', [AdminNoteController::class, 'update'])->name('admin-notes.update');
+        Route::delete('admin-notes/{adminNote}', [AdminNoteController::class, 'destroy'])->name('admin-notes.destroy');
+
+        // Журнал робіт: завершення запису "в процесі"
+        Route::patch('work-logs/{workLog}/complete', [WorkLogController::class, 'complete'])->name('work-logs.complete');
+
         // Филиалы
-        Route::resource('branches', BranchController::class);
+        Route::resource('branches', BranchController::class)->only(['create', 'store', 'edit', 'update']);
 
         // Мастеры по ремонту
         Route::resource('repair-masters', RepairMasterController::class)->only(['index', 'store', 'update', 'destroy']);
@@ -129,13 +145,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Журнал робіт (для admin та director)
     Route::middleware('role:admin,director')->group(function () {
         Route::resource('work-logs', WorkLogController::class);
+
+        // Нотатки адміністраторів (директор бачить лише спільні)
+        Route::get('admin-notes', [AdminNoteController::class, 'index'])->name('admin-notes.index');
     });
 
     // API маршруты для AJAX запросов
     Route::prefix('api')->name('api.')->group(function () {
         Route::get('/stats/monthly', [DashboardController::class, 'monthlyStats'])->name('stats.monthly');
         Route::get('/repairs/chart-data', [RepairRequestController::class, 'chartData'])->name('repairs.chart');
-        Route::get('/branches/stats', [BranchController::class, 'stats'])->name('branches.stats');
     });
 
     // === МАРШРУТЫ ЭКСПОРТА ДЛЯ ДИРЕКТОРА ===
@@ -182,6 +200,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/warehouse/issue-by-name', [WarehouseController::class, 'issueByName'])->name('warehouse.issue-by-name');
         Route::post('/warehouse/receipt-by-name', [WarehouseController::class, 'receiptByName'])->name('warehouse.receipt-by-name');
         Route::post('/warehouse/toggle-priority', [WarehouseController::class, 'togglePriority'])->name('warehouse.toggle-priority');
+        Route::post('/warehouse/archive-by-name', [WarehouseController::class, 'archiveByName'])->name('warehouse.archive-by-name');
+        Route::post('/warehouse/restore-by-name', [WarehouseController::class, 'restoreByName'])->name('warehouse.restore-by-name');
         Route::post('/warehouse/issue-batch', [WarehouseController::class, 'issueBatch'])->name('warehouse.issue-batch');
         Route::get('/warehouse/room-equipment', [WarehouseController::class, 'roomEquipment'])->name('warehouse.room-equipment');
 
@@ -211,10 +231,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
             // Динамічні маршруты (після quick)
             Route::get('{inventory}', [WarehouseInventoryController::class, 'show'])->name('show');
             Route::get('{inventory}/edit', [WarehouseInventoryController::class, 'edit'])->name('edit');
-            Route::put('{inventory}', [WarehouseInventoryController::class, 'update'])->name('update');
+            Route::delete('{inventory}', [WarehouseInventoryController::class, 'destroy'])->name('destroy');
 
             // Додаткові дії
             Route::patch('{inventory}/complete', [WarehouseInventoryController::class, 'complete'])->name('complete');
+            Route::patch('{inventory}/items', [WarehouseInventoryController::class, 'updateItems'])->name('update-items');
             Route::patch('{inventory}/items/{item}', [WarehouseInventoryController::class, 'updateItem'])->name('update-item');
         });
 
@@ -285,6 +306,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             // ЗМІНЕНО: шукаємо в room_inventory замість warehouse_items
             $items = RoomInventory::where('branch_id', 6) // Тільки склад
+                ->notArchived()
                 ->where(function ($q) use ($query) {
                     $q->where('equipment_type', 'like', "%{$query}%") // назва товару
                         ->orWhere('inventory_number', 'like', "%{$query}%") // код товару
@@ -306,6 +328,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             $results = [];
             foreach ($queries as $itemName) {
                 $items = RoomInventory::where('branch_id', 6) // Тільки склад
+                    ->notArchived()
                     ->where(function ($q) use ($itemName) {
                         $q->where('equipment_type', 'like', "%{$itemName}%") // назва товару
                             ->orWhere('inventory_number', 'like', "%{$itemName}%") // код товару

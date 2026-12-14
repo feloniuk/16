@@ -20,6 +20,7 @@ class StoreWorkLogRequest extends FormRequest
             'room_number' => 'required|string|max:50',
             'performed_at' => 'required|date',
             'notes' => 'nullable|string|max:2000',
+            'status' => 'nullable|in:in_progress,done',
         ];
     }
 
@@ -37,6 +38,7 @@ class StoreWorkLogRequest extends FormRequest
             'performed_at.required' => 'Вкажіть дату виконання',
             'performed_at.date' => 'Невірний формат дати',
             'notes.max' => 'Примітки не можуть бути більше 2000 символів',
+            'status.in' => 'Невірний статус роботи',
         ];
     }
 }

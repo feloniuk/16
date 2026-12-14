@@ -1,98 +1,107 @@
 <?php
 
-// app/Http/Controllers/WarehouseInventoryController.php
-
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CompleteWarehouseInventoryRequest;
+use App\Http\Requests\ProcessQuickWarehouseInventoryRequest;
+use App\Http\Requests\SaveWarehouseInventoryCountsRequest;
+use App\Http\Requests\StoreWarehouseInventoryRequest;
+use App\Http\Requests\UpdateWarehouseInventoryItemRequest;
 use App\Models\RoomInventory;
 use App\Models\WarehouseInventory;
-use App\Models\WarehouseInventoryItem; // ЗМІНЕНО: замість WarehouseItem
-use App\Models\WarehouseMovement;
+use App\Services\WarehouseStockTakeService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
+/**
+ * Stock-take of the warehouse (інвентаризація складу). All stock changes are made by
+ * WarehouseStockTakeService; this controller only routes input and messages.
+ */
 class WarehouseInventoryController extends Controller
 {
-    public function index(Request $request)
+    public function __construct(private WarehouseStockTakeService $stockTake) {}
+
+    public function index(Request $request): View
     {
-        $query = WarehouseInventory::with('user')->withCount('items');
+        $query = WarehouseInventory::with('user')->withCount([
+            'items',
+            'items as discrepancies_count' => fn (Builder $items) => $items->where('difference', '!=', 0),
+        ]);
 
         if ($request->filled('status')) {
-            $query->where('status', $request->status);
+            $query->where('status', $request->string('status')->toString());
         }
 
         if ($request->filled('date_from')) {
-            $query->where('inventory_date', '>=', $request->date_from);
+            $query->where('inventory_date', '>=', $request->string('date_from')->toString());
         }
 
         if ($request->filled('date_to')) {
-            $query->where('inventory_date', '<=', $request->date_to);
+            $query->where('inventory_date', '<=', $request->string('date_to')->toString());
         }
 
-        $inventories = $query->orderBy('created_at', 'desc')->paginate(20);
+        $inventories = $query->orderBy('created_at', 'desc')->orderBy('id', 'desc')->paginate(20);
         $inventories->appends($request->query());
 
         return view('warehouse-inventory.index', compact('inventories'));
     }
 
-    public function show(WarehouseInventory $inventory)
+    public function show(WarehouseInventory $inventory): View
     {
-        $inventory->load(['items.inventoryItem', 'user']);
+        $inventory->load(['items.inventoryItem.branch', 'user']);
 
         return view('warehouse-inventory.show', compact('inventory'));
     }
 
-    public function create()
+    public function create(Request $request): View
     {
-        // ЗМІНЕНО: показуємо ВСІ товари з room_inventory
-        $inventoryItems = RoomInventory::with('branch')
+        $withArchived = $request->boolean('with_archived');
+
+        $inventoryItems = $this->stockTake->countableQuery($withArchived)
+            ->with('branch')
             ->orderBy('branch_id')
             ->orderBy('equipment_type')
             ->get();
 
-        return view('warehouse-inventory.create', compact('inventoryItems'));
-    }
+        $warehouseItems = $inventoryItems->where('branch_id', WarehouseStockTakeService::WAREHOUSE_BRANCH_ID);
 
-    public function store(Request $request)
-    {
-        $request->validate([
-            'inventory_date' => 'required|date',
-            'notes' => 'nullable|string',
-            'items' => 'required|array|min:1',
-            'items.*' => 'exists:room_inventory,id', // ВИПРАВЛЕНО: room_inventory
+        return view('warehouse-inventory.create', [
+            'inventoryItems' => $inventoryItems,
+            'withArchived' => $withArchived,
+            'hiddenArchivedCount' => $withArchived ? 0 : RoomInventory::query()->archived()->where('quantity', '<=', 0)->count(),
+            'warehouseCount' => $warehouseItems->count(),
+            'warehouseCategories' => $warehouseItems->whereNotNull('category')->countBy('category')->sortKeys(),
         ]);
-
-        DB::transaction(function () use ($request) {
-            // Створюємо інвентаризацію
-            $inventory = WarehouseInventory::create([
-                'user_id' => Auth::id(),
-                'inventory_date' => $request->inventory_date,
-                'notes' => $request->notes,
-                'status' => 'in_progress',
-            ]);
-
-            // Додаємо позиції
-            foreach ($request->items as $itemId) {
-                $inventoryItem = RoomInventory::find($itemId);
-
-                WarehouseInventoryItem::create([
-                    'warehouse_inventory_id' => $inventory->id,  // ВИПРАВЛЕНО: правильна назва
-                    'inventory_id' => $itemId,                   // ВИПРАВЛЕНО: inventory_id
-                    'system_quantity' => $inventoryItem->quantity,
-                    'actual_quantity' => $inventoryItem->quantity,
-                    'difference' => 0,
-                ]);
-            }
-        });
-
-        return redirect()->route('warehouse-inventory.index')
-            ->with('success', 'Інвентаризацію створено');
     }
 
-    public function edit(WarehouseInventory $inventory)
+    public function store(StoreWarehouseInventoryRequest $request): RedirectResponse
     {
-        if ($inventory->status === 'completed') {
+        try {
+            $result = $this->stockTake->start(
+                $request->user(),
+                $request->validated('inventory_date'),
+                $request->validated('notes'),
+                $request->stockIds($this->stockTake),
+            );
+        } catch (\DomainException $exception) {
+            return back()->withInput($request->except('items', 'items_json'))->withErrors(['items' => $exception->getMessage()]);
+        }
+
+        $redirect = redirect()->route('warehouse-inventory.index')->with('success', 'Інвентаризацію створено');
+
+        if ($result['skipped'] > 0) {
+            $redirect->with('warning', "Пропущено позицій: {$result['skipped']} — вони вже перевіряються в іншій незавершеній інвентаризації.");
+        }
+
+        return $redirect;
+    }
+
+    public function edit(WarehouseInventory $inventory): View|RedirectResponse
+    {
+        if ($inventory->isCompleted()) {
             return redirect()->back()->withErrors(['Неможливо редагувати завершену інвентаризацію']);
         }
 
@@ -101,133 +110,120 @@ class WarehouseInventoryController extends Controller
         return view('warehouse-inventory.edit', compact('inventory'));
     }
 
-    public function updateItem(Request $request, $inventoryId, $itemId)
+    /**
+     * Save the counted quantity of one row (AJAX from the counting screen).
+     */
+    public function updateItem(UpdateWarehouseInventoryItemRequest $request, WarehouseInventory $inventory, string $item): JsonResponse
     {
-        $inventory = WarehouseInventory::findOrFail($inventoryId);
-        $item = WarehouseInventoryItem::where('warehouse_inventory_id', $inventoryId)
-            ->where('id', $itemId)
-            ->firstOrFail();
+        $inventoryItem = $inventory->items()->whereKey($item)->firstOrFail();
+        $line = ['id' => $inventoryItem->id, 'actual_quantity' => $request->validated('actual_quantity')];
 
-        if ($inventory->status === 'completed') {
-            return response()->json(['error' => 'Неможливо редагувати завершену інвентаризацію'], 422);
+        if ($request->has('note')) {
+            $line['note'] = $request->validated('note');
         }
 
-        $request->validate([
-            'actual_quantity' => 'required|integer|min:0',
-            'note' => 'nullable|string|max:500',
-        ]);
-
-        $difference = $request->actual_quantity - $item->system_quantity;
-
-        $item->update([
-            'actual_quantity' => $request->actual_quantity,
-            'difference' => $difference,
-            'note' => $request->note,
-        ]);
+        try {
+            $updated = $this->stockTake->saveCounts($inventory, [$line])->first();
+        } catch (\DomainException $exception) {
+            return response()->json(['error' => $exception->getMessage()], 422);
+        }
 
         return response()->json([
             'success' => true,
-            'difference' => $difference,
+            'difference' => $updated->difference,
             'message' => 'Позицію оновлено',
         ]);
     }
 
-    public function complete(WarehouseInventory $inventory)
+    /**
+     * Save the counted quantities of many rows in one request (AJAX from the counting screen).
+     */
+    public function updateItems(SaveWarehouseInventoryCountsRequest $request, WarehouseInventory $inventory): JsonResponse
     {
-        if ($inventory->status === 'completed') {
-            return redirect()->back()->withErrors(['Інвентаризація вже завершена']);
+        try {
+            $updated = $this->stockTake->saveCounts($inventory, $request->lines());
+        } catch (\DomainException $exception) {
+            return response()->json(['error' => $exception->getMessage()], 422);
         }
 
-        DB::transaction(function () use ($inventory) {
-            $inventory->update(['status' => 'completed']);
-
-            // Оновлюємо залишки та створюємо рухи для розбіжностей
-            foreach ($inventory->items as $item) {
-                if ($item->difference != 0) {
-                    $inventoryItem = $item->inventoryItem;
-                    $inventoryItem->update(['quantity' => $item->actual_quantity]);
-
-                    WarehouseMovement::create([
-                        'user_id' => Auth::id(),
-                        'inventory_id' => $inventoryItem->id,
-                        'type' => 'inventory',
-                        'quantity' => $item->difference,
-                        'balance_after' => $item->actual_quantity,
-                        'note' => "Інвентаризація #{$inventory->inventory_number}".
-                                 ($item->note ? " - {$item->note}" : ''),
-                        'operation_date' => $inventory->inventory_date,
-                    ]);
-                }
-            }
-        });
-
-        return redirect()->route('warehouse-inventory.show', $inventory)
-            ->with('success', 'Інвентаризацію завершено');
+        return response()->json([
+            'success' => true,
+            'saved' => $updated->count(),
+            'message' => "Збережено позицій: {$updated->count()}",
+        ]);
     }
 
-    public function quickInventory()
+    public function complete(CompleteWarehouseInventoryRequest $request, WarehouseInventory $inventory): RedirectResponse
     {
-        // ВИПРАВЛЕНО: отримуємо ВСІ товари з room_inventory
-        $items = RoomInventory::with('branch')
+        try {
+            $summary = $this->stockTake->complete($inventory, $request->user(), $request->lines());
+        } catch (\DomainException $exception) {
+            return redirect()->back()->withErrors([$exception->getMessage()]);
+        }
+
+        $warnings = [];
+
+        if ($summary['clamped'] !== []) {
+            $warnings[] = 'Нестачу застосовано частково, бо залишок не може бути від\'ємним: '.$this->stockTake->names($summary['clamped']).'.';
+        }
+
+        if ($summary['unchanged'] !== []) {
+            $warnings[] = 'Нестачу не застосовано, бо залишок уже нульовий: '.$this->stockTake->names($summary['unchanged']).'.';
+        }
+
+        if ($summary['missing'] > 0) {
+            $warnings[] = "Пропущено позицій: {$summary['missing']} — запис обладнання видалено.";
+        }
+
+        $redirect = redirect()->route('warehouse-inventory.show', $inventory)
+            ->with('success', "Інвентаризацію завершено. Скориговано залишків: {$summary['adjusted']}.");
+
+        return $warnings === [] ? $redirect : $redirect->with('warning', implode(' ', $warnings));
+    }
+
+    /**
+     * Cancel an unfinished stock-take; a completed one stays as the record of what was applied.
+     */
+    public function destroy(WarehouseInventory $inventory): RedirectResponse
+    {
+        try {
+            $this->stockTake->cancel($inventory);
+        } catch (\DomainException $exception) {
+            return redirect()->back()->withErrors(['Завершену інвентаризацію не можна скасувати']);
+        }
+
+        return redirect()->route('warehouse-inventory.index')
+            ->with('success', "Інвентаризацію {$inventory->inventory_number} скасовано. Залишки не змінювались.");
+    }
+
+    public function quickInventory(Request $request): View
+    {
+        $withArchived = $request->boolean('with_archived');
+
+        $items = $this->stockTake->countableQuery($withArchived)
+            ->with('branch')
             ->orderBy('branch_id')
             ->orderBy('equipment_type')
             ->get();
 
-        return view('warehouse-inventory.quick', compact('items'));
+        return view('warehouse-inventory.quick', compact('items', 'withArchived'));
     }
 
-    public function processQuickInventory(Request $request)
+    public function processQuickInventory(ProcessQuickWarehouseInventoryRequest $request): RedirectResponse
     {
-        $request->validate([
-            'items' => 'required|array|min:1',
-            'items.*.id' => 'required|exists:room_inventory,id',
-            'items.*.actual_quantity' => 'required|integer|min:0',
-            'items.*.note' => 'nullable|string|max:500',
-            'notes' => 'nullable|string',
-        ]);
+        try {
+            $result = $this->stockTake->quick($request->user(), $request->validated('notes'), $request->lines());
+        } catch (\DomainException $exception) {
+            return back()->withInput()->withErrors(['items' => $exception->getMessage()]);
+        }
 
-        DB::transaction(function () use ($request) {
-            // Створюємо інвентаризацію
-            $inventory = WarehouseInventory::create([
-                'user_id' => Auth::id(),
-                'inventory_date' => now()->toDateString(),
-                'status' => 'completed',
-                'notes' => $request->notes,
-            ]);
+        $redirect = redirect()->route('warehouse-inventory.index')
+            ->with('success', "Швидку інвентаризацію завершено. Скориговано залишків: {$result['adjusted']}.");
 
-            foreach ($request->items as $itemData) {
-                $inventoryItem = RoomInventory::find($itemData['id']);
-                $difference = $itemData['actual_quantity'] - $inventoryItem->quantity;
+        if ($result['moved'] !== []) {
+            $redirect->with('warning', 'Поки сторінка була відкрита, залишок змінився (розбіжність пораховано від актуального залишку): '.$this->stockTake->names($result['moved']).'.');
+        }
 
-                // ВИПРАВЛЕНО: warehouse_inventory_id замість inventory_id
-                WarehouseInventoryItem::create([
-                    'warehouse_inventory_id' => $inventory->id,
-                    'inventory_id' => $itemData['id'],
-                    'system_quantity' => $inventoryItem->quantity,
-                    'actual_quantity' => $itemData['actual_quantity'],
-                    'difference' => $difference,
-                    'note' => $itemData['note'] ?? null,
-                ]);
-
-                // Оновлюємо залишки якщо є розбіжності
-                if ($difference != 0) {
-                    $inventoryItem->update(['quantity' => $itemData['actual_quantity']]);
-
-                    WarehouseMovement::create([
-                        'user_id' => Auth::id(),
-                        'inventory_id' => $inventoryItem->id,
-                        'type' => 'inventory',
-                        'quantity' => $difference,
-                        'balance_after' => $itemData['actual_quantity'],
-                        'note' => "Швидка інвентаризація #{$inventory->inventory_number}".
-                                 ($itemData['note'] ? " - {$itemData['note']}" : ''),
-                        'operation_date' => now()->toDateString(),
-                    ]);
-                }
-            }
-        });
-
-        return redirect()->route('warehouse-inventory.index')
-            ->with('success', 'Швидку інвентаризацію завершено');
+        return $redirect;
     }
 }

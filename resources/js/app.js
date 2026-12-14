@@ -1,4 +1,5 @@
 import './bootstrap';
+import './stack-tables';
 
 import Alpine from 'alpinejs';
 

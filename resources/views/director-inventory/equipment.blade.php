@@ -73,7 +73,7 @@
 <!-- Таблиця -->
 <div class="stats-card p-4">
     <div class="table-responsive">
-        <table class="table">
+        <table class="table table-stack">
             <thead>
                 <tr>
                     <th>Обладнання</th>
@@ -89,41 +89,41 @@
             <tbody>
                 @forelse($items as $item)
                     <tr>
-                        <td>
+                        <td class="stack-title">
                             <strong>{{ $item->equipment_type }}</strong>
                             @if($item->brand)
                                 <br><small class="text-muted">{{ $item->brand }} {{ $item->model }}</small>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="Філія">
                             @if($item->branch)
                                 <span class="badge bg-light text-dark">{{ $item->branch->name }}</span>
                             @else
                                 <span class="text-muted">-</span>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="Кабінет">
                             @if($item->room_number)
                                 <strong>{{ $item->room_number }}</strong>
                             @else
                                 <span class="text-muted">-</span>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="Серійний номер">
                             <code>{{ $item->serial_number ?? '-' }}</code>
                         </td>
-                        <td>
+                        <td data-label="Код інвентаря">
                             <code>{{ $item->inventory_number ?? '-' }}</code>
                         </td>
-                        <td>{{ $item->category ?? '-' }}</td>
-                        <td>
+                        <td data-label="Категорія">{{ $item->category ?? '-' }}</td>
+                        <td data-label="Ціна">
                             @if($item->price)
                                 <strong>{{ number_format($item->price, 2, ',', ' ') }} ₴</strong>
                             @else
                                 <span class="text-muted">-</span>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="Статус">
                             @if($item->inventory_number)
                                 <span class="badge bg-success">Активне</span>
                             @else
