@@ -424,6 +424,20 @@ main .breadcrumb {
         flex: 0 0 calc(50% - 0.25rem);
     }
 
+    /* A field in a plain labelled cell would only get the narrow value
+       column next to the label (readonly codes got cut off): put the label
+       above and give the field the full card width. */
+    main .table-stack.stack-form > tbody > tr > td[data-label]:has(> .form-control:not([type='hidden']), > .form-select, > .input-group, > textarea) {
+        padding-left: 0 !important;
+    }
+
+    main .table-stack.stack-form > tbody > tr > td[data-label]:has(> .form-control:not([type='hidden']), > .form-select, > .input-group, > textarea)::before {
+        float: none;
+        display: block;
+        width: auto;
+        margin-left: 0;
+    }
+
     main .table-stack.stack-form td > .form-control,
     main .table-stack.stack-form td > .form-select,
     main .table-stack.stack-form td > .input-group {

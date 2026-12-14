@@ -93,7 +93,7 @@
 
     <div class="row g-4">
         {{-- Ліва колонка: параметри заявки --}}
-        <div class="col-lg-3">
+        <div class="col-lg-3 order-2 order-lg-1">
             <div class="stats-card p-4 h-100">
                 <h5 class="mb-3">Параметри заявки</h5>
 
@@ -129,7 +129,7 @@
         </div>
 
         {{-- Права частина: позиції заявки --}}
-        <div class="col-lg-9">
+        <div class="col-lg-9 order-1 order-lg-2">
             <div class="stats-card p-4">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="mb-0">
@@ -191,12 +191,12 @@ function addItem(inventoryId, itemName, unit, quantity) {
                 <input type="text" name="items[${idx}][item_name]" class="form-control form-control-sm"
                     value="${itemName}" required placeholder="Назва товару">
             </div>
-            <div class="col-md-2">
+            <div class="col-6 col-md-2">
                 <label class="form-label small text-muted mb-1">Од. виміру</label>
                 <input type="text" name="items[${idx}][unit]" class="form-control form-control-sm"
                     value="${unit}" placeholder="шт">
             </div>
-            <div class="col-md-2">
+            <div class="col-6 col-md-2">
                 <label class="form-label small text-muted mb-1">Кількість <span class="text-danger">*</span></label>
                 <input type="number" name="items[${idx}][quantity]" class="form-control form-control-sm item-qty"
                     value="${quantity}" min="1" required>
@@ -206,9 +206,9 @@ function addItem(inventoryId, itemName, unit, quantity) {
                 <input type="text" name="items[${idx}][notes]" class="form-control form-control-sm"
                     placeholder="Необов'язково">
             </div>
-            <div class="col-md-1 d-flex align-items-end justify-content-end">
+            <div class="col-md-1 d-flex align-items-end justify-content-md-end">
                 <button type="button" class="btn btn-sm btn-outline-danger remove-item" title="Видалити">
-                    <i class="bi bi-trash"></i>
+                    <i class="bi bi-trash"></i><span class="d-md-none"> Видалити</span>
                 </button>
             </div>
         </div>`;
