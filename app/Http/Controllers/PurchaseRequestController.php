@@ -5,6 +5,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ReceivePurchaseRequestRequest;
+use App\Http\Requests\StorePurchaseRequestRequest;
 use App\Models\AppSetting;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
@@ -103,41 +104,37 @@ class PurchaseRequestController extends Controller
         return view('purchase-requests.create', compact('warehouseItems', 'lowStockItems', 'categories'));
     }
 
-    public function store(Request $request)
+    /**
+     * Creates a request as a draft, or submits it straight away when "Створити і подати" was pressed.
+     */
+    public function store(StorePurchaseRequestRequest $request): RedirectResponse
     {
-        $request->validate([
-            'description' => 'nullable|string',
-            'requested_date' => 'required|date|after_or_equal:today',
-            'print_month' => 'nullable|string|max:30',
-            'print_year' => 'nullable|integer|min:2000|max:2100',
-            'notes' => 'nullable|string',
-            'items' => 'required|array|min:1',
-            'items.*.item_name' => 'required|string',
-            'items.*.quantity' => 'required|integer|min:1',
-            'items.*.unit' => 'required|string|max:20',
-            'items.*.estimated_price' => 'nullable|numeric|min:0',
-            'items.*.category' => 'nullable|string|max:100',
-        ]);
+        $submitNow = $request->wantsSubmission();
 
-        DB::transaction(function () use ($request) {
+        DB::transaction(function () use ($request, $submitNow): void {
             $purchaseRequest = PurchaseRequest::create([
                 'user_id' => Auth::id(),
                 'status' => 'draft',
-                'description' => $request->description,
-                'requested_date' => $request->requested_date,
-                'print_month' => $request->print_month,
-                'print_year' => $request->print_year,
-                'notes' => $request->notes,
+                'description' => $request->validated('description'),
+                'requested_date' => $request->validated('requested_date'),
+                'print_month' => $request->validated('print_month'),
+                'print_year' => $request->validated('print_year'),
+                'notes' => $request->validated('notes'),
             ]);
 
-            foreach ($request->items as $itemData) {
+            foreach ($request->validatedItems() as $itemData) {
                 $purchaseRequest->items()->create($itemData);
             }
 
             $purchaseRequest->recalculateTotal();
+
+            if ($submitNow) {
+                $purchaseRequest->markAsSubmitted();
+            }
         });
 
-        return redirect()->route('purchase-requests.index')->with('success', 'Заявку створено');
+        return redirect()->route('purchase-requests.index')
+            ->with('success', $submitNow ? 'Заявку створено і подано на розгляд' : 'Заявку створено');
     }
 
     public function edit(PurchaseRequest $purchaseRequest)
@@ -212,20 +209,15 @@ class PurchaseRequestController extends Controller
 
     public function submit(PurchaseRequest $purchaseRequest)
     {
-        if ($purchaseRequest->status !== 'draft') {
+        if (! $purchaseRequest->canBeSubmitted()) {
             return redirect()->back()->withErrors(['Неможливо подати заявку в поточному статусі']);
         }
 
-        // Дозволити автору, адміну та складовщику
-        $isCreator = $purchaseRequest->user_id === Auth::id();
-        $isAdmin = Auth::user()->role === 'admin';
-        $isWarehouseKeeper = Auth::user()->role === 'warehouse_keeper';
-
-        if (! ($isCreator || $isAdmin || $isWarehouseKeeper)) {
+        if (! $purchaseRequest->canBeSubmittedBy(Auth::user())) {
             return redirect()->back()->withErrors(['Дозволено лише автору, адміну або складовщику']);
         }
 
-        $purchaseRequest->update(['status' => 'submitted']);
+        $purchaseRequest->markAsSubmitted();
 
         return redirect()->route('purchase-requests.show', $purchaseRequest)->with('success', 'Заявку подано на розгляд');
     }

@@ -4,9 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Branch;
 use App\Models\CartridgeReplacement;
+use App\Models\PurchaseRequest;
 use App\Models\RepairRequest;
 use App\Models\RoomInventory;
+use App\Models\WarehouseInventory;
+use App\Models\WarehouseItem;
+use App\Models\WarehouseMovement;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -29,21 +35,21 @@ class DashboardController extends Controller
     {
         // Статистика товаров на складе
         $warehouseStats = [
-            'total_items' => \App\Models\WarehouseItem::active()->count(),
-            'low_stock_items' => \App\Models\WarehouseItem::lowStock()->active()->count(),
-            'out_of_stock' => \App\Models\WarehouseItem::where('quantity', 0)->active()->count(),
-            'total_value' => \App\Models\WarehouseItem::active()->sum(DB::raw('quantity * COALESCE(price, 0)')),
+            'total_items' => WarehouseItem::active()->count(),
+            'low_stock_items' => WarehouseItem::lowStock()->active()->count(),
+            'out_of_stock' => WarehouseItem::where('quantity', 0)->active()->count(),
+            'total_value' => WarehouseItem::active()->sum(DB::raw('quantity * COALESCE(price, 0)')),
         ];
 
         // Последние движения товаров
-        $recentMovements = \App\Models\WarehouseMovement::with(['warehouseItem', 'user'])
+        $recentMovements = WarehouseMovement::with(['warehouseItem', 'user'])
             ->whereHas('inventoryItem')
             ->orderBy('created_at', 'desc')
             ->limit(10)
             ->get();
 
         // Товары с низкими остатками
-        $lowStockItems = \App\Models\WarehouseItem::lowStock()
+        $lowStockItems = WarehouseItem::lowStock()
             ->active()
             ->orderBy('quantity')
             ->limit(10)
@@ -51,21 +57,21 @@ class DashboardController extends Controller
 
         // Статистика заявок на закупку
         $purchaseRequestsStats = [
-            'total' => \App\Models\PurchaseRequest::count(),
-            'draft' => \App\Models\PurchaseRequest::where('status', 'draft')->count(),
-            'submitted' => \App\Models\PurchaseRequest::where('status', 'submitted')->count(),
-            'approved' => \App\Models\PurchaseRequest::where('status', 'approved')->count(),
-            'my_requests' => \App\Models\PurchaseRequest::where('user_id', Auth::id())->count(),
+            'total' => PurchaseRequest::count(),
+            'draft' => PurchaseRequest::where('status', 'draft')->count(),
+            'submitted' => PurchaseRequest::where('status', 'submitted')->count(),
+            'approved' => PurchaseRequest::where('status', 'approved')->count(),
+            'my_requests' => PurchaseRequest::where('user_id', Auth::id())->count(),
         ];
 
         // Последние инвентаризации
-        $recentInventories = \App\Models\WarehouseInventory::with('user')
+        $recentInventories = WarehouseInventory::with('user')
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();
 
         // Активность по дням (последние 7 дней)
-        $dailyActivity = \App\Models\WarehouseMovement::select(
+        $dailyActivity = WarehouseMovement::select(
             DB::raw('DATE(operation_date) as date'),
             DB::raw('COUNT(*) as movements_count')
         )
@@ -75,7 +81,7 @@ class DashboardController extends Controller
             ->get();
 
         // Топ-5 наиболее активных товаров за месяц
-        $topActiveItems = \App\Models\WarehouseMovement::select(
+        $topActiveItems = WarehouseMovement::select(
             'inventory_id',
             DB::raw('SUM(ABS(quantity)) as total_movements')
         )
@@ -161,16 +167,7 @@ class DashboardController extends Controller
             ->get();
 
         // Динамика заявок по месяцам (последние 6 месяцев)
-        $monthlyRepairs = RepairRequest::select(
-            DB::raw('YEAR(created_at) as year'),
-            DB::raw('MONTH(created_at) as month'),
-            DB::raw('COUNT(*) as count')
-        )
-            ->where('created_at', '>=', Carbon::now()->subMonths(6))
-            ->groupBy('year', 'month')
-            ->orderBy('year', 'asc')
-            ->orderBy('month', 'asc')
-            ->get();
+        $monthlyRepairs = $this->repairsByMonth(Carbon::now()->subMonths(6));
 
         // SLA та якість метрики
         $slaMetrics = $this->calculateSlaMetrics();
@@ -185,6 +182,29 @@ class DashboardController extends Controller
             'slaMetrics',
             'qualityMetrics'
         ));
+    }
+
+    /**
+     * Repair requests created since the given moment, counted per calendar month, oldest month first;
+     * months without requests are left out.
+     *
+     * Grouped in PHP with Carbon instead of YEAR()/MONTH() so the same code runs on MySQL, MariaDB and SQLite.
+     *
+     * @return Collection<int, object{year: int, month: int, count: int}>
+     */
+    private function repairsByMonth(CarbonInterface $since): Collection
+    {
+        return RepairRequest::query()
+            ->where('created_at', '>=', $since)
+            ->orderBy('created_at')
+            ->pluck('created_at')
+            ->countBy(fn (CarbonInterface $createdAt): string => $createdAt->format('Y-m'))
+            ->map(fn (int $count, string $yearMonth): object => (object) [
+                'year' => (int) substr($yearMonth, 0, 4),
+                'month' => (int) substr($yearMonth, 5, 2),
+                'count' => $count,
+            ])
+            ->values();
     }
 
     private function calculateSlaMetrics(): array

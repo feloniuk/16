@@ -64,6 +64,30 @@ class PurchaseRequest extends Model
         };
     }
 
+    /**
+     * Only a draft can be submitted for review.
+     */
+    public function canBeSubmitted(): bool
+    {
+        return $this->status === 'draft';
+    }
+
+    /**
+     * The author, an admin or a warehouse keeper may submit a request for review.
+     */
+    public function canBeSubmittedBy(User $user): bool
+    {
+        return $this->user_id === $user->id || in_array($user->role, ['admin', 'warehouse_keeper'], true);
+    }
+
+    /**
+     * Moves the request from draft to review ("Подана").
+     */
+    public function markAsSubmitted(): void
+    {
+        $this->update(['status' => 'submitted']);
+    }
+
     public function recalculateTotal()
     {
         $total = $this->items()->sum(DB::raw('quantity * COALESCE(estimated_price, 0)'));

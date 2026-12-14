@@ -36,8 +36,6 @@ class NamedGetRoutesSmokeTest extends TestCase
 
     private const EXITS = 'writes the spreadsheet to php://output and calls exit, which would end the PHPUnit process';
 
-    private const MYSQL_ONLY = 'uses MySQL-only SQL that the in-memory SQLite test database cannot run: ';
-
     /**
      * Pages that cannot be requested in the test environment, with the reason.
      * A key is a route name, or "route name@role" when only one role reaches the failing code.
@@ -52,9 +50,6 @@ class NamedGetRoutesSmokeTest extends TestCase
         'inventory.export.totals' => self::EXITS,
         'inventory.export.grouped' => self::EXITS,
         'director.export.excel' => self::EXITS,
-        'dashboard@director' => self::MYSQL_ONLY.'YEAR() / MONTH()',
-        'director-inventory.forecasting' => self::MYSQL_ONLY.'DATE_FORMAT()',
-        'director.export.pdf' => 'barryvdh/laravel-dompdf is listed in composer.json but is not installed in this checkout',
     ];
 
     /**

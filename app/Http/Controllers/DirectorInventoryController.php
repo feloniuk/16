@@ -6,7 +6,9 @@ use App\Models\Branch;
 use App\Models\CartridgeReplacement;
 use App\Models\RoomInventory;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class DirectorInventoryController extends Controller
@@ -104,11 +106,7 @@ class DirectorInventoryController extends Controller
         $dateTo = Carbon::now()->endOfMonth();
 
         // --- Картриджі ---
-        $cartridgeMonthly = CartridgeReplacement::whereBetween('replacement_date', [$dateFrom, $dateTo])
-            ->selectRaw("DATE_FORMAT(replacement_date, '%Y-%m-01') as month, COUNT(*) as count")
-            ->groupBy('month')
-            ->orderBy('month')
-            ->get();
+        $cartridgeMonthly = $this->cartridgeReplacementsByMonth($dateFrom, $dateTo);
 
         $cartridgeByType = CartridgeReplacement::whereBetween('replacement_date', [$dateFrom, $dateTo])
             ->select('cartridge_type', DB::raw('COUNT(*) as count'))
@@ -118,14 +116,7 @@ class DirectorInventoryController extends Controller
             ->get();
 
         // --- Динаміка видачі зі складу по категоріях ---
-        $categoryMonthly = DB::table('warehouse_movements')
-            ->join('room_inventory', 'warehouse_movements.inventory_id', '=', 'room_inventory.id')
-            ->whereIn('warehouse_movements.type', ['issue', 'writeoff'])
-            ->whereBetween('warehouse_movements.operation_date', [$dateFrom, $dateTo])
-            ->selectRaw("DATE_FORMAT(warehouse_movements.operation_date, '%Y-%m-01') as month, room_inventory.category, SUM(ABS(warehouse_movements.quantity)) as total_issued")
-            ->groupBy('month', 'room_inventory.category')
-            ->orderBy('month')
-            ->get();
+        $categoryMonthly = $this->issuedQuantityByMonthAndCategory($dateFrom, $dateTo);
 
         // --- Топ-10 позицій за кількістю видачі ---
         $topIssuedItems = DB::table('warehouse_movements')
@@ -280,6 +271,53 @@ class DirectorInventoryController extends Controller
             'consumablesForecast',
             'consumableCategories'
         ));
+    }
+
+    /**
+     * Cartridge replacements in the period counted per month of replacement_date, oldest month first;
+     * months without replacements are left out.
+     *
+     * Grouped in PHP with Carbon instead of DATE_FORMAT() so the same code runs on MySQL, MariaDB and SQLite.
+     *
+     * @return Collection<int, object{month: string, count: int}>
+     */
+    private function cartridgeReplacementsByMonth(Carbon $from, Carbon $to): Collection
+    {
+        return CartridgeReplacement::query()
+            ->whereBetween('replacement_date', [$from, $to])
+            ->orderBy('replacement_date')
+            ->pluck('replacement_date')
+            ->countBy(fn (CarbonInterface $replacementDate): string => $replacementDate->format('Y-m-01'))
+            ->map(fn (int $count, string $month): object => (object) [
+                'month' => $month,
+                'count' => $count,
+            ])
+            ->values();
+    }
+
+    /**
+     * Quantity issued or written off from stock in the period, summed per month of operation_date and per category,
+     * ordered by month.
+     *
+     * Grouped in PHP with Carbon instead of DATE_FORMAT() so the same code runs on MySQL, MariaDB and SQLite.
+     *
+     * @return Collection<int, object{month: string, category: string|null, total_issued: int|float}>
+     */
+    private function issuedQuantityByMonthAndCategory(Carbon $from, Carbon $to): Collection
+    {
+        return DB::table('warehouse_movements')
+            ->join('room_inventory', 'warehouse_movements.inventory_id', '=', 'room_inventory.id')
+            ->whereIn('warehouse_movements.type', ['issue', 'writeoff'])
+            ->whereBetween('warehouse_movements.operation_date', [$from, $to])
+            ->orderBy('warehouse_movements.operation_date')
+            ->get(['warehouse_movements.operation_date', 'warehouse_movements.quantity', 'room_inventory.category'])
+            ->groupBy(fn (object $movement): string => Carbon::parse($movement->operation_date)->format('Y-m-01').'|'.$movement->category)
+            ->map(fn (Collection $movements): object => (object) [
+                'month' => Carbon::parse($movements->first()->operation_date)->format('Y-m-01'),
+                'category' => $movements->first()->category,
+                'total_issued' => $movements->sum(fn (object $movement): int|float => abs($movement->quantity)),
+            ])
+            ->values();
     }
 
     private function buildMonthlyChartData($monthlyData, Carbon $from, Carbon $to): array
