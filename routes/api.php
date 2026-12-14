@@ -2,8 +2,13 @@
 
 // routes/api.php
 
+use App\Http\Controllers\Api\MonthlyStatsController;
 use App\Http\Controllers\Api\TelegramBotController;
+use App\Models\Branch;
+use App\Models\CartridgeReplacement;
+use App\Models\RepairRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -23,8 +28,8 @@ Route::prefix('telegram')->name('telegram.')->group(function () {
     Route::post('/webhook', [TelegramBotController::class, 'webhook'])->name('webhook');
 
     // Совместимость со старыми маршрутами
-    Route::post('/repair-notification', function (\Illuminate\Http\Request $request) {
-        \Illuminate\Support\Facades\Log::info('Repair notification received', $request->all());
+    Route::post('/repair-notification', function (Request $request) {
+        Log::info('Repair notification received', $request->all());
 
         return response()->json(['status' => 'ok']);
     });
@@ -37,51 +42,26 @@ Route::middleware(['auth:sanctum'])->prefix('internal')->name('internal.')->grou
     Route::get('/dashboard-stats', function () {
         return response()->json([
             'repairs' => [
-                'total' => \App\Models\RepairRequest::count(),
-                'new' => \App\Models\RepairRequest::where('status', 'нова')->count(),
-                'in_progress' => \App\Models\RepairRequest::where('status', 'в_роботі')->count(),
-                'completed' => \App\Models\RepairRequest::where('status', 'виконана')->count(),
+                'total' => RepairRequest::count(),
+                'new' => RepairRequest::where('status', 'нова')->count(),
+                'in_progress' => RepairRequest::where('status', 'в_роботі')->count(),
+                'completed' => RepairRequest::where('status', 'виконана')->count(),
             ],
             'cartridges' => [
-                'total' => \App\Models\CartridgeReplacement::count(),
-                'this_month' => \App\Models\CartridgeReplacement::whereMonth('created_at', now()->month)->count(),
+                'total' => CartridgeReplacement::count(),
+                'this_month' => CartridgeReplacement::whereMonth('created_at', now()->month)->count(),
             ],
-            'branches' => \App\Models\Branch::where('is_active', true)->count(),
+            'branches' => Branch::where('is_active', true)->count(),
         ]);
     })->name('dashboard.stats');
 
     // Данные для графиков
-    Route::get('/repairs/monthly', function () {
-        $monthlyData = \App\Models\RepairRequest::select(
-            \DB::raw('YEAR(created_at) as year'),
-            \DB::raw('MONTH(created_at) as month'),
-            \DB::raw('COUNT(*) as count')
-        )
-            ->where('created_at', '>=', now()->subMonths(6))
-            ->groupBy('year', 'month')
-            ->orderBy('year', 'month')
-            ->get();
-
-        return response()->json($monthlyData);
-    })->name('repairs.monthly');
-
-    Route::get('/cartridges/monthly', function () {
-        $monthlyData = \App\Models\CartridgeReplacement::select(
-            \DB::raw('YEAR(created_at) as year'),
-            \DB::raw('MONTH(created_at) as month'),
-            \DB::raw('COUNT(*) as count')
-        )
-            ->where('created_at', '>=', now()->subMonths(6))
-            ->groupBy('year', 'month')
-            ->orderBy('year', 'month')
-            ->get();
-
-        return response()->json($monthlyData);
-    })->name('cartridges.monthly');
+    Route::get('/repairs/monthly', [MonthlyStatsController::class, 'repairs'])->name('repairs.monthly');
+    Route::get('/cartridges/monthly', [MonthlyStatsController::class, 'cartridges'])->name('cartridges.monthly');
 
     // Статистика по филиалам
     Route::get('/branches/stats', function () {
-        $branchStats = \App\Models\Branch::withCount([
+        $branchStats = Branch::withCount([
             'repairRequests',
             'cartridgeReplacements',
         ])
@@ -107,7 +87,7 @@ Route::prefix('public')->name('public.')->group(function () {
 
     // Получение информации о филиалах (публично)
     Route::get('/branches', function () {
-        $branches = \App\Models\Branch::where('is_active', true)
+        $branches = Branch::where('is_active', true)
             ->select('id', 'name')
             ->orderBy('name')
             ->get();

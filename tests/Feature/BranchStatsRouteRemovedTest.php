@@ -23,9 +23,13 @@ class BranchStatsRouteRemovedTest extends TestCase
         $this->actingAs($admin)->get('/api/branches/stats')->assertNotFound();
     }
 
-    public function test_sibling_ajax_routes_are_still_registered(): void
+    /**
+     * The former sibling AJAX routes (api.stats.monthly, api.repairs.chart) were dead too and are removed,
+     * see DeadDashboardAjaxRoutesRemovedTest; the working internal chart routes must stay.
+     */
+    public function test_sibling_chart_routes_are_still_registered(): void
     {
-        $this->assertTrue(Route::has('api.stats.monthly'));
-        $this->assertTrue(Route::has('api.repairs.chart'));
+        $this->assertTrue(Route::has('internal.repairs.monthly'));
+        $this->assertTrue(Route::has('internal.cartridges.monthly'));
     }
 }

@@ -235,6 +235,12 @@
                         Експорт в Excel
                     </a>
 
+                    <a href="{{ route('reports.index') }}"
+                       class="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition {{ request()->routeIs('reports.*') ? 'bg-white/10 text-white' : 'text-blue-100 hover:bg-white/10 hover:text-white' }}">
+                        <i class="bi bi-bar-chart-line"></i>
+                        Звіти
+                    </a>
+
                     <a href="{{ route('work-logs.index') }}"
                        class="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition {{ request()->routeIs('work-logs.*') ? 'bg-white/10 text-white' : 'text-blue-100 hover:bg-white/10 hover:text-white' }}">
                         <i class="bi bi-journal-text"></i>
@@ -324,6 +330,12 @@
                        class="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition {{ request()->routeIs('director-inventory.forecasting') ? 'bg-white/10 text-white' : 'text-blue-100 hover:bg-white/10 hover:text-white' }}">
                         <i class="bi bi-crystal-ball"></i>
                         Прогнозування витрат
+                    </a>
+
+                    <a href="{{ route('reports.index') }}"
+                       class="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition {{ request()->routeIs('reports.*') ? 'bg-white/10 text-white' : 'text-blue-100 hover:bg-white/10 hover:text-white' }}">
+                        <i class="bi bi-bar-chart-line"></i>
+                        Звіти
                     </a>
 
                     <a href="{{ route('work-logs.index') }}"

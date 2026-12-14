@@ -87,6 +87,41 @@ class ReportsTest extends TestCase
         $this->get(route($routeName))->assertRedirect(route('login'));
     }
 
+    #[DataProvider('reportRoutes')]
+    public function test_report_pages_render_for_director(string $routeName): void
+    {
+        $this->actingAs($this->makeUser('director'))->get(route($routeName))->assertOk();
+    }
+
+    #[DataProvider('reportRoutes')]
+    public function test_report_pages_are_forbidden_for_warehouse_keeper(string $routeName): void
+    {
+        $this->actingAs($this->makeUser('warehouse_keeper'))->get(route($routeName))->assertForbidden();
+    }
+
+    public function test_export_is_forbidden_for_warehouse_keeper_and_inactive_admin(): void
+    {
+        $this->actingAs($this->makeUser('warehouse_keeper'))
+            ->get(route('reports.export', ['type' => 'repairs']))
+            ->assertForbidden();
+
+        $inactiveAdmin = User::factory()->create(['role' => 'admin', 'is_active' => false]);
+        $this->actingAs($inactiveAdmin)->get(route('reports.index'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_menu_shows_reports_link_only_to_admin_and_director(): void
+    {
+        $link = 'href="'.route('reports.index').'"';
+
+        $this->actingAs($this->makeUser('admin'))->get(route('reports.index'))
+            ->assertOk()->assertSee($link, false)->assertSee('Звіти');
+        $this->actingAs($this->makeUser('director'))->get(route('reports.index'))
+            ->assertOk()->assertSee($link, false);
+        $this->actingAs($this->makeUser('warehouse_keeper'))->get(route('warehouse.index'))
+            ->assertOk()->assertDontSee($link, false);
+    }
+
     public function test_index_links_to_every_report(): void
     {
         $this->actingAs($this->makeUser('director'))->get(route('reports.index'))

@@ -69,8 +69,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Облік ремонтів (доступно всем авторизованным пользователям)
     Route::resource('repair-tracking', RepairTrackingController::class);
 
-    // Отчеты
-    Route::prefix('reports')->name('reports.')->group(function () {
+    // Звіти (управлінські дані: лише admin та director)
+    Route::middleware('role:admin,director')->prefix('reports')->name('reports.')->group(function () {
         Route::get('/', [ReportsController::class, 'index'])->name('index');
         Route::get('/repairs', [ReportsController::class, 'repairs'])->name('repairs');
         Route::get('/cartridges', [ReportsController::class, 'cartridges'])->name('cartridges');
@@ -148,12 +148,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         // Нотатки адміністраторів (директор бачить лише спільні)
         Route::get('admin-notes', [AdminNoteController::class, 'index'])->name('admin-notes.index');
-    });
-
-    // API маршруты для AJAX запросов
-    Route::prefix('api')->name('api.')->group(function () {
-        Route::get('/stats/monthly', [DashboardController::class, 'monthlyStats'])->name('stats.monthly');
-        Route::get('/repairs/chart-data', [RepairRequestController::class, 'chartData'])->name('repairs.chart');
     });
 
     // === МАРШРУТЫ ЭКСПОРТА ДЛЯ ДИРЕКТОРА ===

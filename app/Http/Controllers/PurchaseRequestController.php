@@ -13,6 +13,7 @@ use App\Models\WarehouseMovement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -49,43 +50,46 @@ class PurchaseRequestController extends Controller
         return view('purchase-requests.show', compact('purchaseRequest'));
     }
 
-    public function create()
+    /**
+     * Warehouse stock grouped by item name, with the full name taken from the newest record of each name.
+     *
+     * Uses only aggregates every supported database understands (MySQL, MariaDB, SQLite);
+     * the newest full name is looked up by MAX(id) in a second query instead of GROUP_CONCAT(... LIMIT 1).
+     *
+     * @return Collection<int, RoomInventory>
+     */
+    private function warehouseItemsByName(): Collection
     {
-        // Товари складу з room_inventory, згруповані по найменуванню
-        $warehouseItems = RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)
+        $items = RoomInventory::query()
+            ->where('branch_id', self::WAREHOUSE_BRANCH_ID)
             ->notArchived()
-            ->select(
-                'equipment_type',
-                DB::raw('GROUP_CONCAT(COALESCE(full_name, "") ORDER BY id DESC LIMIT 1) as full_name'),
-                DB::raw('MAX(id) as id'),
-                DB::raw('MAX(unit) as unit'),
-                DB::raw('MAX(price) as price'),
-                DB::raw('MAX(category) as category'),
-                DB::raw('SUM(quantity) as total_quantity'),
-                DB::raw('MAX(min_quantity) as min_quantity'),
-                DB::raw('MAX(inventory_number) as inventory_number')
-            )
+            ->select('equipment_type')
+            ->selectRaw('MAX(id) as id')
+            ->selectRaw('MAX(unit) as unit')
+            ->selectRaw('MAX(price) as price')
+            ->selectRaw('MAX(category) as category')
+            ->selectRaw('SUM(quantity) as total_quantity')
+            ->selectRaw('MAX(min_quantity) as min_quantity')
+            ->selectRaw('MAX(inventory_number) as inventory_number')
             ->groupBy('equipment_type')
             ->orderBy('equipment_type')
             ->get();
 
-        // Товари з низким запасом
-        $lowStockItems = RoomInventory::select(
-            'equipment_type',
-            DB::raw('GROUP_CONCAT(COALESCE(full_name, "") ORDER BY id DESC LIMIT 1) as full_name'),
-            DB::raw('MAX(id) as id'),
-            DB::raw('MAX(unit) as unit'),
-            DB::raw('SUM(quantity) as total_quantity'),
-            DB::raw('MAX(min_quantity) as min_quantity'),
-            DB::raw('MAX(price) as price'),
-            DB::raw('MAX(inventory_number) as inventory_number')
-        )
-            ->where('branch_id', self::WAREHOUSE_BRANCH_ID)
-            ->notArchived()
-            ->groupBy('equipment_type')
-            ->havingRaw('SUM(quantity) <= MAX(min_quantity)')
-            ->orderBy('equipment_type')
-            ->get();
+        $fullNames = RoomInventory::query()
+            ->whereKey($items->pluck('id'))
+            ->pluck('full_name', 'id');
+
+        return $items->each(function (RoomInventory $item) use ($fullNames): void {
+            $item->setAttribute('full_name', $fullNames[$item->id] ?? '');
+        });
+    }
+
+    public function create()
+    {
+        $warehouseItems = $this->warehouseItemsByName();
+        $lowStockItems = $warehouseItems
+            ->filter(fn (RoomInventory $item): bool => $item->min_quantity !== null && (float) $item->total_quantity <= (float) $item->min_quantity)
+            ->values();
 
         // Категорії для dropdown
         $categories = RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)
@@ -140,23 +144,7 @@ class PurchaseRequestController extends Controller
     {
         $purchaseRequest->load('items');
 
-        // Товари складу з room_inventory, згруповані по найменуванню
-        $warehouseItems = RoomInventory::where('branch_id', self::WAREHOUSE_BRANCH_ID)
-            ->notArchived()
-            ->select(
-                'equipment_type',
-                DB::raw('GROUP_CONCAT(COALESCE(full_name, "") ORDER BY id DESC LIMIT 1) as full_name'),
-                DB::raw('MAX(id) as id'),
-                DB::raw('MAX(unit) as unit'),
-                DB::raw('MAX(price) as price'),
-                DB::raw('MAX(category) as category'),
-                DB::raw('SUM(quantity) as total_quantity'),
-                DB::raw('MAX(min_quantity) as min_quantity'),
-                DB::raw('MAX(inventory_number) as inventory_number')
-            )
-            ->groupBy('equipment_type')
-            ->orderBy('equipment_type')
-            ->get();
+        $warehouseItems = $this->warehouseItemsByName();
 
         // Категорії для dropdown
         $categories = RoomInventory::whereNotNull('category')

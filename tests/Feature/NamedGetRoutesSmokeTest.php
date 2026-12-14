@@ -54,8 +54,6 @@ class NamedGetRoutesSmokeTest extends TestCase
         'director.export.excel' => self::EXITS,
         'dashboard@director' => self::MYSQL_ONLY.'YEAR() / MONTH()',
         'director-inventory.forecasting' => self::MYSQL_ONLY.'DATE_FORMAT()',
-        'purchase-requests.create' => self::MYSQL_ONLY.'GROUP_CONCAT(... ORDER BY ... LIMIT 1)',
-        'purchase-requests.edit' => self::MYSQL_ONLY.'GROUP_CONCAT(... ORDER BY ... LIMIT 1)',
         'director.export.pdf' => 'barryvdh/laravel-dompdf is listed in composer.json but is not installed in this checkout',
     ];
 
@@ -64,12 +62,7 @@ class NamedGetRoutesSmokeTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const KNOWN_BROKEN = [
-        'api.stats.monthly' => 'DashboardController::monthlyStats() does not exist',
-        'api.repairs.chart' => 'RepairRequestController::chartData() does not exist',
-        'internal.repairs.monthly' => 'routes/api.php: orderBy("year", "month") passes "month" as the sort direction',
-        'internal.cartridges.monthly' => 'routes/api.php: orderBy("year", "month") passes "month" as the sort direction',
-    ];
+    private const KNOWN_BROKEN = [];
 
     /**
      * Routes with one parameter that is not a record of this application.
@@ -266,6 +259,22 @@ class NamedGetRoutesSmokeTest extends TestCase
         $this->assertSame([], $unknown, 'Teach makeRouteModel() to build a record for: '.implode(', ', $unknown));
         $this->assertGreaterThan(25, $checked);
         $this->assertSame([], $failures, "Pages answering with a server error:\n".implode("\n", $failures));
+    }
+
+    public function test_reports_are_closed_for_warehouse_keeper(): void
+    {
+        $keeper = $this->makeUser('warehouse_keeper');
+        $reportRoutes = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn (RoutingRoute $route): bool => in_array('GET', $route->methods(), true)
+                && str_starts_with((string) $route->getName(), 'reports.'))
+            ->map(fn (RoutingRoute $route): string => $route->getName())
+            ->values();
+
+        $this->assertNotEmpty($reportRoutes);
+
+        foreach ($reportRoutes as $routeName) {
+            $this->actingAs($keeper)->get(route($routeName))->assertForbidden();
+        }
     }
 
     public function test_skip_lists_name_only_existing_routes(): void
