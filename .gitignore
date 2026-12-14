@@ -24,3 +24,8 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /.agent-browser
+
+# Local office files (staff lists, Word lock files, screenshots)
+~$*
+/*.xlsx
+/image.png
