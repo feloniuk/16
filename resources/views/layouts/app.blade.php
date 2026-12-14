@@ -139,8 +139,8 @@
 
         <!-- Sidebar -->
         <aside
-            :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
-            class="fixed inset-y-0 left-0 z-40 w-64 transform overflow-y-auto bg-gradient-to-b from-blue-900 to-blue-800 transition-transform duration-300 ease-in-out lg:static lg:translate-x-0"
+            :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen }"
+            class="fixed inset-y-0 left-0 z-40 w-64 -translate-x-full transform overflow-y-auto bg-gradient-to-b from-blue-900 to-blue-800 transition-transform duration-300 ease-in-out lg:static lg:translate-x-0"
         >
             <div class="p-4">
                 <h4 class="mb-4 flex items-center text-lg font-semibold text-white">
